@@ -1,0 +1,46 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "编译错高峰",
+      "type": "shell",
+      "command": "g++.exe",
+      "args": [
+        "-std=c++17",
+        "-O2",
+        "-g",
+        "-static",
+        "-o",
+        "cuo_gao_feng.exe",
+        "main.cpp",
+        "Map\\CampusMap.cpp",
+        "Map\\Road.cpp",
+        "Map\\MapDisplay.cpp",
+        "Map\\Console.cpp",
+        "Map\\MapModule.cpp",
+        "Traffic\\Student.cpp",
+        "Traffic\\Traffic.cpp",
+        "Traffic\\Announcement.cpp",
+        "Traffic\\CsvFile.cpp",
+        "Traffic\\TrafficModule.cpp",
+        "Navigation\\Navigation.cpp",
+        "Navigation\\Comment.cpp",
+        "Navigation\\Auth.cpp",
+        "Navigation\\SystemUI.cpp"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": false
+      },
+      "problemMatcher": []
+    }
+  ]
+}
