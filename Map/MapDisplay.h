@@ -14,7 +14,7 @@ public:
 
     void printFullMap() const;
     void printRouteMap(const CampusMap& map,
-                       const std::vector<std::string>& routeNodes,
+                       const std::vector<std::vector<std::string>>& routes,
                        const std::unordered_map<std::string, int>& congestionLevels) const;
     void printCongestionMap(
         const CampusMap& map,
@@ -30,13 +30,10 @@ private:
 
     void printLines(const std::vector<std::string>& lines,
                     const std::vector<std::vector<unsigned char>>* roles = nullptr,
-                    bool allowRotation = true, bool congestionMap = false) const;
-    OverlayResult rotateClockwise(
-        const std::vector<std::string>& lines,
-        const std::vector<std::vector<unsigned char>>* roles) const;
+                    bool congestionMap = false) const;
     OverlayResult overlay(
         const CampusMap& map,
-        const std::vector<std::string>& routeNodes,
+        const std::vector<std::vector<std::string>>& routes,
         const std::unordered_map<std::string, int>& congestionLevels) const;
     static bool paintable(char value);
 };

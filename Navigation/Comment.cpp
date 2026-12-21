@@ -32,57 +32,45 @@ bool CommentManager::load(const std::string& path, std::string& error) {
     }
     std::string line;
     std::getline(input, line);
+    const bool legacyFormat = line.find("road") != std::string::npos;
     while (std::getline(input, line)) {
         if (line.empty()) {
             continue;
         }
         const auto fields = split(line, ',');
-        if (fields.size() < 3) {
-            continue;
+        if (legacyFormat) {
+            if (fields.size() >= 3) {
+                comments_.push_back({fields[0], fields[2]});
+            }
+        } else if (fields.size() >= 2) {
+            comments_.push_back({fields[0], fields[1]});
         }
-        comments_.push_back({fields[0], fields[1], fields[2]});
     }
     return true;
 }
 
 bool CommentManager::save(std::string& error) const {
     std::ostringstream output;
-    output << "id,road,text\n";
+    output << "id,text\n";
     for (const auto& comment : comments_) {
-        output << comment.id << ',' << comment.roadId << ',' << comment.text
-               << '\n';
+        output << comment.id << ',' << comment.text << '\n';
     }
     return saveCsv(path_, output.str(), error);
 }
 
-void CommentManager::printForRoad(const std::string& roadId) const {
-    std::cout << "\n道路 " << roadId << " 的评论\n";
-    bool found = false;
-    for (const auto& comment : comments_) {
-        if (comment.roadId == roadId) {
-            found = true;
-            std::cout << '[' << comment.id << "] " << comment.text << '\n';
-        }
-    }
-    if (!found) {
-        std::cout << "暂无评论。\n";
-    }
-}
-
 void CommentManager::printAll() const {
-    std::cout << "\n==================== 全部评论 ====================\n";
+    std::cout << "\n==================== 校园评论 ====================\n";
     if (comments_.empty()) {
         std::cout << "当前没有评论。\n";
     } else {
         for (const auto& comment : comments_) {
-            std::cout << '[' << comment.id << "] 道路 " << comment.roadId
-                      << "：" << comment.text << '\n';
+            std::cout << '[' << comment.id << "] " << comment.text << '\n';
         }
     }
     std::cout << "==================================================\n";
 }
 
-bool CommentManager::add(const std::string& roadId, const std::string& text) {
+bool CommentManager::add(const std::string& text) {
     int nextId = 1;
     for (const auto& comment : comments_) {
         try {
@@ -90,7 +78,7 @@ bool CommentManager::add(const std::string& roadId, const std::string& text) {
         } catch (...) {
         }
     }
-    comments_.push_back({std::to_string(nextId), roadId, text});
+    comments_.push_back({std::to_string(nextId), text});
     return true;
 }
 

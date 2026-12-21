@@ -10,8 +10,8 @@ namespace CuoGaoFeng {
 
 struct Node {
     std::string id;
-    int row = 0;
-    int col = 0;
+    int row;
+    int col;
 };
 
 struct Place {
@@ -24,7 +24,7 @@ struct Place {
 struct Neighbor {
     std::string nodeId;
     std::string roadId;
-    int meters = 0;
+    int meters;
 };
 
 class CampusMap {

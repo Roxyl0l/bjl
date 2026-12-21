@@ -81,18 +81,6 @@ std::string TrafficService::slotName(int slot) {
     }
 }
 
-const char* TrafficService::levelName(CongestionLevel level) {
-    switch (level) {
-    case CongestionLevel::Clear:
-        return "畅通";
-    case CongestionLevel::Normal:
-        return "一般";
-    case CongestionLevel::Crowded:
-        return "拥挤";
-    }
-    return "未知";
-}
-
 int TrafficService::levelCode(CongestionLevel level) {
     return static_cast<int>(level);
 }
@@ -117,22 +105,29 @@ bool TrafficService::buildSnapshot(const CampusMap& map,
     snapshot.slotIndex = slot;
     snapshot.slotName = slotName(slot);
 
-    for (const Student& student : schedule_.students()) {
-        const std::string& placeId = student.locationAt(slot);
+    auto addPlace = [&map, &snapshot](const std::string& placeId) {
         const Place* place = map.findPlace(placeId);
         if (!place) {
-            continue;
+            return;
         }
         ++snapshot.junctionCounts[place->junctionNode];
+    };
+
+    for (const Student& student : schedule_.students()) {
+        addPlace(student.locationAt(slot));
+        // 中午统计上一节课的教学楼位置和当前食堂位置，体现下课与就餐两端的人流。
+        if (slot == 2) {
+            addPlace(student.locationAt(1));
+        }
     }
 
     // 阈值随实际后台学生数量动态变化，至少保留 4/8 的保底值。
     const long long totalStudents =
         static_cast<long long>(schedule_.students().size());
     const int normalThreshold = static_cast<int>(
-        std::max<long long>(4, (totalStudents * 4 + 29) / 30));
+        std::max<long long>(4, (totalStudents * 3 + 29) / 30));
     const int crowdedThreshold = static_cast<int>(
-        std::max<long long>(8, (totalStudents * 8 + 29) / 30));
+        std::max<long long>(8, (totalStudents * 6 + 29) / 30));
 
     for (const auto& pair : snapshot.junctionCounts) {
         const int count = pair.second;
@@ -155,12 +150,6 @@ bool TrafficService::buildSnapshot(const CampusMap& map,
     return true;
 }
 
-int TrafficService::countAt(const TrafficSnapshot& snapshot,
-                            const std::string& junctionNode) const {
-    const auto it = snapshot.junctionCounts.find(junctionNode);
-    return it == snapshot.junctionCounts.end() ? 0 : it->second;
-}
-
 CongestionLevel TrafficService::levelAt(
     const TrafficSnapshot& snapshot, const std::string& junctionNode) const {
     const auto it = snapshot.levels.find(junctionNode);
@@ -174,10 +163,6 @@ std::unordered_map<std::string, int> TrafficService::levelCodes(
         result[pair.first] = levelCode(pair.second);
     }
     return result;
-}
-
-const StudentSchedule& TrafficService::schedule() const {
-    return schedule_;
 }
 
 } // namespace CuoGaoFeng

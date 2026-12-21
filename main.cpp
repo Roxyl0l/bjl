@@ -3,39 +3,20 @@
 #include "Traffic/TrafficModule.h"
 #include "Navigation/SystemUI.h"
 
-#include <filesystem>
 #include <iostream>
 #include <string>
-
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
 int main(int argc, char* argv[]) {
     using namespace CuoGaoFeng;
     Console::initialize();
 
-    // 默认从可执行文件旁的 data 读取。显式传入的数据目录相对于调用者解析。
-    const std::string directory = argc > 1 ? argv[1] : "data";
+    // 默认使用程序所在目录下的 data 文件夹。
+    std::string directory = argc > 1 ? argv[1] : "data";
     if (argc == 1) {
-#ifdef _WIN32
-        wchar_t path[32768]{};
-        const auto length = GetModuleFileNameW(nullptr, path, 32768);
-        if (!length || length == 32768) {
-            std::cerr << "无法定位程序目录。\n";
-            return 1;
-        }
-        const std::filesystem::path executable(path);
-#else
-        const std::filesystem::path executable(argv[0]);
-#endif
-        if (executable.has_parent_path()) {
-            std::error_code ec;
-            std::filesystem::current_path(executable.parent_path(), ec);
-            if (ec) {
-                std::cerr << "无法进入程序目录。\n";
-                return 1;
-            }
+        const std::string program = argv[0];
+        const std::size_t slash = program.find_last_of("\\/");
+        if (slash != std::string::npos) {
+            directory = program.substr(0, slash + 1) + "data";
         }
     }
 

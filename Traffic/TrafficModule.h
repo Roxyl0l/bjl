@@ -13,7 +13,6 @@ public:
     bool load(const std::string& directory, std::string& error);
     const TrafficService& service() const { return traffic_; }
     void showTrafficForTime(const MapModule& campus) const;
-    void printTopCongestion(const TrafficSnapshot& snapshot) const;
     void showAnnouncements() const;
     void manageAnnouncements();
 

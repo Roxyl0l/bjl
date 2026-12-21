@@ -22,10 +22,6 @@ private:
     AuthManager auth_;
     CommentManager comments_;
 
-    bool hasLastQuery_ = false;
-    TrafficSnapshot lastSnapshot_;
-    RouteResult lastRoute_;
-
     void printLoginScreen() const;
     bool login(UserAccount& account);
     bool registerStudent();
@@ -34,11 +30,9 @@ private:
     void adminMenu(const UserAccount& account);
 
     void navigate();
-    void showRoadDetails();
     void addComment();
     void commentManagement();
-    void printRouteSummary(const RouteResult& route) const;
-    void printOneRoad(const Road& road, const TrafficSnapshot* snapshot) const;
+    void printRouteOptions(const RouteAdvice& advice) const;
 };
 
 } // namespace CuoGaoFeng

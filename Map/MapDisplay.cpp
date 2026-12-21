@@ -8,82 +8,6 @@
 #include <unordered_set>
 
 namespace CuoGaoFeng {
-namespace {
-
-struct Cell {
-    std::string text;
-    unsigned char role = 0;
-};
-
-std::size_t utf8Length(unsigned char first) {
-    if ((first & 0x80U) == 0) {
-        return 1;
-    }
-    if ((first & 0xE0U) == 0xC0U) {
-        return 2;
-    }
-    if ((first & 0xF0U) == 0xE0U) {
-        return 3;
-    }
-    if ((first & 0xF8U) == 0xF0U) {
-        return 4;
-    }
-    return 1;
-}
-
-std::vector<Cell> splitUtf8(const std::string& line,
-                            const std::vector<std::vector<unsigned char>>* roles,
-                            std::size_t row) {
-    std::vector<Cell> cells;
-    std::size_t byte = 0;
-    while (byte < line.size()) {
-        std::size_t length = utf8Length(
-            static_cast<unsigned char>(line[byte]));
-        if (byte + length > line.size()) {
-            length = 1;
-        }
-        unsigned char role = 0;
-        if (roles && row < roles->size() && byte < (*roles)[row].size()) {
-            role = (*roles)[row][byte];
-        }
-        cells.push_back({line.substr(byte, length), role});
-        byte += length;
-    }
-    return cells;
-}
-
-std::string rotateDirection(const std::string& text, unsigned char role) {
-    if (text == "-") {
-        return "|";
-    }
-    if (text == "|") {
-        return "-";
-    }
-    if (text == "/") {
-        return "\\";
-    }
-    if (text == "\\") {
-        return "/";
-    }
-    if (role != Console::Cyan || text.size() != 1) {
-        return text;
-    }
-    if (text == ">") {
-        return "v";
-    }
-    if (text == "<") {
-        return "^";
-    }
-    if (text == "^") {
-        return ">";
-    }
-    if (text == "v") {
-        return "<";
-    }
-    return text;
-}
-
-} // namespace
 
 bool MapDisplay::load(const std::string& mapPath, std::string& error) {
     originalLines_.clear();
@@ -119,16 +43,18 @@ void MapDisplay::printFullMap() const {
 }
 
 void MapDisplay::printRouteMap(
-    const CampusMap& map, const std::vector<std::string>& routeNodes,
+    const CampusMap& map,
+    const std::vector<std::vector<std::string>>& routes,
     const std::unordered_map<std::string, int>& congestionLevels) const {
-    const OverlayResult result = overlay(map, routeNodes, congestionLevels);
+    const OverlayResult result = overlay(map, routes, congestionLevels);
     printLines(result.lines, &result.roles);
 }
 
 void MapDisplay::printCongestionMap(
     const CampusMap& map,
     const std::unordered_map<std::string, int>& congestionLevels) const {
-    auto result = overlay(map, {}, congestionLevels);
+    auto result = overlay(map, std::vector<std::vector<std::string>>{},
+                          congestionLevels);
     const auto level = [&](const std::string& id) {
         const auto found = congestionLevels.find(id);
         return found == congestionLevels.end() ? 0 : found->second;
@@ -172,27 +98,13 @@ void MapDisplay::printCongestionMap(
             if (!road->isOpen() && !endpoint && i == length / 2) ch = 'x';
         }
     }
-    printLines(result.lines, &result.roles, true, true);
+    printLines(result.lines, &result.roles, true);
 }
 
 void MapDisplay::printLines(
     const std::vector<std::string>& lines,
     const std::vector<std::vector<unsigned char>>* roles,
-    bool allowRotation, bool congestionMap) const {
-    std::size_t maxColumns = 0;
-    for (std::size_t row = 0; row < lines.size(); ++row) {
-        maxColumns = std::max(
-            maxColumns, splitUtf8(lines[row], roles, row).size());
-    }
-    const int terminalWidth = Console::width();
-    const int preferredWidth = std::max(20, terminalWidth - 2);
-    if (allowRotation && maxColumns > static_cast<std::size_t>(preferredWidth)) {
-        const OverlayResult rotated = rotateClockwise(lines, roles);
-        std::cout << "\n[地图显示] 当前地图较宽，已顺时针旋转90度，避免终端横向折行。\n";
-        printLines(rotated.lines, &rotated.roles, false, congestionMap);
-        return;
-    }
-
+    bool congestionMap) const {
     std::cout << '\n';
     std::cout << "-------------------- 校园完整地图 --------------------\n";
     for (std::size_t row = 0; row < lines.size(); ++row) {
@@ -219,37 +131,14 @@ void MapDisplay::printLines(
         Console::writeColored("    灰色 x 关闭", Console::Gray);
         std::cout << '\n';
     } else {
-        std::cout << "图例：青色 - | 推荐道路   > < ^ v方向   红色!拥挤   黄色?一般   蓝色S起点   紫色E终点\n";
+        Console::writeColored("图例：", Console::Default);
+        Console::writeColored("青色 时间最短", Console::Cyan);
+        Console::writeColored("    绿色 道路长度最短", Console::Green);
+        Console::writeColored("    紫色 最不拥挤", Console::Purple);
+        Console::writeColored("    共用路段按路线颜色交替", Console::Default);
+        std::cout << '\n';
+        std::cout << "      > < ^ v 方向   红色 ! 拥挤   黄色 ? 一般   蓝色 S/E 起点/终点\n";
     }
-}
-
-MapDisplay::OverlayResult MapDisplay::rotateClockwise(
-    const std::vector<std::string>& lines,
-    const std::vector<std::vector<unsigned char>>* roles) const {
-    std::vector<std::vector<Cell>> grid;
-    std::size_t maxColumns = 0;
-    for (std::size_t row = 0; row < lines.size(); ++row) {
-        grid.push_back(splitUtf8(lines[row], roles, row));
-        maxColumns = std::max(maxColumns, grid.back().size());
-    }
-    for (auto& row : grid) {
-        row.resize(maxColumns, Cell{" ", Console::Default});
-    }
-
-    OverlayResult result;
-    result.lines.resize(maxColumns);
-    result.roles.resize(maxColumns);
-    for (std::size_t column = 0; column < maxColumns; ++column) {
-        std::string& outputLine = result.lines[column];
-        std::vector<unsigned char>& outputRoles = result.roles[column];
-        for (std::size_t reverseRow = grid.size(); reverseRow > 0; --reverseRow) {
-            const Cell& source = grid[reverseRow - 1][column];
-            const std::string token = rotateDirection(source.text, source.role);
-            outputLine += token;
-            outputRoles.insert(outputRoles.end(), token.size(), source.role);
-        }
-    }
-    return result;
 }
 
 bool MapDisplay::paintable(char value) {
@@ -258,13 +147,17 @@ bool MapDisplay::paintable(char value) {
 }
 
 MapDisplay::OverlayResult MapDisplay::overlay(
-    const CampusMap& map, const std::vector<std::string>& routeNodes,
+    const CampusMap& map, const std::vector<std::vector<std::string>>& routes,
     const std::unordered_map<std::string, int>& congestionLevels) const {
     OverlayResult result;
     result.lines = originalLines_;
     result.roles.resize(result.lines.size());
+    std::vector<std::vector<unsigned char>> masks(result.lines.size());
+    std::vector<std::vector<int>> firstSteps(result.lines.size());
     for (std::size_t row = 0; row < result.lines.size(); ++row) {
         result.roles[row].assign(result.lines[row].size(), 0);
+        masks[row].assign(result.lines[row].size(), 0);
+        firstSteps[row].assign(result.lines[row].size(), -1);
     }
 
     auto put = [&result](int row, int col, char marker, unsigned char role,
@@ -284,21 +177,6 @@ MapDisplay::OverlayResult MapDisplay::overlay(
         }
     };
 
-    auto markRoute = [&result](int row, int col) {
-        if (row < 1 || row > static_cast<int>(result.lines.size())) {
-            return;
-        }
-        std::string& line = result.lines[static_cast<std::size_t>(row - 1)];
-        if (col < 1 || col > static_cast<int>(line.size())) {
-            return;
-        }
-        char& target = line[static_cast<std::size_t>(col - 1)];
-        if (paintable(target)) {
-            result.roles[static_cast<std::size_t>(row - 1)]
-                        [static_cast<std::size_t>(col - 1)] = 1;
-        }
-    };
-
     // 先标出拥挤路口，路线随后覆盖在道路上。
     for (const auto& pair : congestionLevels) {
         const Node* node = map.findNode(pair.first);
@@ -309,62 +187,162 @@ MapDisplay::OverlayResult MapDisplay::overlay(
             pair.second >= 2 ? 2 : 3, false);
     }
 
-    // 用 '*' 沿着路线的每一个节点间隔标记道路，保留完整地图的布局。
-    for (std::size_t i = 1; i < routeNodes.size(); ++i) {
-        const Node* first = map.findNode(routeNodes[i - 1]);
-        const Node* second = map.findNode(routeNodes[i]);
-        if (!first || !second) {
-            continue;
-        }
-        int row = first->row;
-        int col = first->col;
-        const int rowStep = (second->row > row) - (second->row < row);
-        const int colStep = (second->col > col) - (second->col < col);
-        int lastPaintedRow = row;
-        int lastPaintedCol = col;
-        while (true) {
-            const bool inside = row >= 1 && row <= static_cast<int>(result.lines.size()) &&
-                                col >= 1 && col <= static_cast<int>(result.lines[static_cast<std::size_t>(row - 1)].size());
-            if (inside && paintable(result.lines[static_cast<std::size_t>(row - 1)][static_cast<std::size_t>(col - 1)])) {
-                lastPaintedRow = row;
-                lastPaintedCol = col;
-            }
-            markRoute(row, col);
-            if (row == second->row && col == second->col) {
-                break;
-            }
-            row += rowStep;
-            col += colStep;
-        }
+    struct ArrowCandidate {
+        int row;
+        int col;
+        char arrow;
+        std::size_t route;
+    };
+    std::vector<ArrowCandidate> arrows;
 
-        char arrow = '>';
-        if (rowStep > 0) {
-            arrow = 'v';
-        } else if (rowStep < 0) {
-            arrow = '^';
-        } else if (colStep < 0) {
-            arrow = '<';
+    for (std::size_t routeIndex = 0;
+         routeIndex < routes.size() && routeIndex < 3; ++routeIndex) {
+        const std::vector<std::string>& routeNodes = routes[routeIndex];
+        const unsigned char routeBit =
+            static_cast<unsigned char>(1u << routeIndex);
+        int stepIndex = 0;
+        for (std::size_t i = 1; i < routeNodes.size(); ++i) {
+            const Node* first = map.findNode(routeNodes[i - 1]);
+            const Node* second = map.findNode(routeNodes[i]);
+            if (!first || !second) {
+                continue;
+            }
+            int row = first->row;
+            int col = first->col;
+            const int rowStep = (second->row > row) - (second->row < row);
+            const int colStep = (second->col > col) - (second->col < col);
+            int lastPaintedRow = row;
+            int lastPaintedCol = col;
+            while (true) {
+                const bool inside =
+                    row >= 1 && row <= static_cast<int>(result.lines.size()) &&
+                    col >= 1 &&
+                    col <= static_cast<int>(
+                               result.lines[static_cast<std::size_t>(row - 1)]
+                                   .size());
+                if (inside &&
+                    paintable(result.lines[static_cast<std::size_t>(row - 1)]
+                                            [static_cast<std::size_t>(col - 1)])) {
+                    const std::size_t maskRow =
+                        static_cast<std::size_t>(row - 1);
+                    const std::size_t maskCol =
+                        static_cast<std::size_t>(col - 1);
+                    if (masks[maskRow][maskCol] == 0) {
+                        firstSteps[maskRow][maskCol] = stepIndex;
+                    }
+                    masks[maskRow][maskCol] |= routeBit;
+                    ++stepIndex;
+                    lastPaintedRow = row;
+                    lastPaintedCol = col;
+                }
+                if (row == second->row && col == second->col) {
+                    break;
+                }
+                row += rowStep;
+                col += colStep;
+            }
+
+            char arrow = '>';
+            if (rowStep > 0) {
+                arrow = 'v';
+            } else if (rowStep < 0) {
+                arrow = '^';
+            } else if (colStep < 0) {
+                arrow = '<';
+            }
+            int arrowRow = second->row - rowStep;
+            int arrowCol = second->col - colStep;
+            if (arrowRow < 1 || arrowCol < 1 ||
+                arrowRow > static_cast<int>(result.lines.size()) ||
+                arrowCol > static_cast<int>(
+                               result.lines[static_cast<std::size_t>(arrowRow - 1)]
+                                   .size()) ||
+                !paintable(result.lines[static_cast<std::size_t>(arrowRow - 1)]
+                                         [static_cast<std::size_t>(arrowCol - 1)])) {
+                arrowRow = lastPaintedRow;
+                arrowCol = lastPaintedCol;
+            }
+            if (arrowRow >= 1 && arrowCol >= 1 &&
+                arrowRow <= static_cast<int>(result.lines.size()) &&
+                arrowCol <= static_cast<int>(
+                                result.lines[static_cast<std::size_t>(arrowRow - 1)]
+                                    .size()) &&
+                paintable(result.lines[static_cast<std::size_t>(arrowRow - 1)]
+                                         [static_cast<std::size_t>(arrowCol - 1)])) {
+                arrows.push_back({arrowRow, arrowCol, arrow, routeIndex});
+            }
         }
-        int arrowRow = second->row - rowStep;
-        int arrowCol = second->col - colStep;
-        if (arrowRow < 1 || arrowCol < 1 ||
-            arrowRow > static_cast<int>(result.lines.size()) ||
-            arrowCol > static_cast<int>(result.lines[static_cast<std::size_t>(arrowRow - 1)].size()) ||
-            !paintable(result.lines[static_cast<std::size_t>(arrowRow - 1)][static_cast<std::size_t>(arrowCol - 1)])) {
-            arrowRow = lastPaintedRow;
-            arrowCol = lastPaintedCol;
-        }
-        put(arrowRow, arrowCol, arrow, 1, false);
     }
 
-    if (!routeNodes.empty()) {
+    auto routeRole = [](std::size_t index) -> unsigned char {
+        if (index == 0) {
+            return Console::Cyan;
+        }
+        if (index == 1) {
+            return Console::Green;
+        }
+        if (index == 2) {
+            return Console::Purple;
+        }
+        return Console::Gray;
+    };
+
+    for (std::size_t row = 0; row < masks.size(); ++row) {
+        for (std::size_t col = 0; col < masks[row].size(); ++col) {
+            const unsigned char mask = masks[row][col];
+            if (mask == 0) {
+                continue;
+            }
+            const bool single = (mask & (mask - 1)) == 0;
+            if (!single) {
+                std::size_t routeIndexes[3] = {0, 0, 0};
+                std::size_t count = 0;
+                for (std::size_t routeIndex = 0; routeIndex < 3;
+                     ++routeIndex) {
+                    if (mask & static_cast<unsigned char>(1u << routeIndex)) {
+                        routeIndexes[count++] = routeIndex;
+                    }
+                }
+                const int step = firstSteps[row][col];
+                const std::size_t pick =
+                    step < 0 ? 0
+                             : static_cast<std::size_t>(step) % count;
+                result.roles[row][col] = routeRole(routeIndexes[pick]);
+                continue;
+            }
+            for (std::size_t routeIndex = 0; routeIndex < 3; ++routeIndex) {
+                if (mask & static_cast<unsigned char>(1u << routeIndex)) {
+                    result.roles[row][col] = routeRole(routeIndex);
+                    break;
+                }
+            }
+        }
+    }
+
+    for (const ArrowCandidate& arrow : arrows) {
+        const std::size_t row = static_cast<std::size_t>(arrow.row - 1);
+        const std::size_t col = static_cast<std::size_t>(arrow.col - 1);
+        if (masks[row][col] !=
+            static_cast<unsigned char>(1u << arrow.route)) {
+            continue;
+        }
+        result.lines[row][col] = arrow.arrow;
+        result.roles[row][col] = routeRole(arrow.route);
+    }
+
+    for (std::size_t routeIndex = 0;
+         routeIndex < routes.size() && routeIndex < 3; ++routeIndex) {
+        const std::vector<std::string>& routeNodes = routes[routeIndex];
+        if (routeNodes.empty()) {
+            continue;
+        }
         const Node* start = map.findNode(routeNodes.front());
         const Node* end = map.findNode(routeNodes.back());
         if (start) {
-            put(start->row, start->col, 'S', 4, true);
+            put(start->row, start->col, 'S', Console::Blue, true);
         }
         if (end) {
-            put(end->row, end->col, 'E', 5, true);
+            put(end->row, end->col, 'E', Console::Blue, true);
         }
     }
 

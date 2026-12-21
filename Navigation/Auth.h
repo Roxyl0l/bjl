@@ -13,7 +13,11 @@ enum class UserRole {
 struct UserAccount {
     std::string username;
     std::string password;
-    UserRole role = UserRole::Student;
+    UserRole role;
+
+    UserAccount() : role(UserRole::Student) {}
+    UserAccount(const std::string& name, const std::string& pwd, UserRole userRole)
+        : username(name), password(pwd), role(userRole) {}
 };
 
 class AuthManager {

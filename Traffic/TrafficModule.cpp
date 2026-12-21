@@ -2,10 +2,8 @@
 #include "../Map/Console.h"
 #include "../Map/MapModule.h"
 
-#include <algorithm>
 #include <iostream>
 #include <utility>
-#include <vector>
 
 namespace CuoGaoFeng {
 
@@ -25,36 +23,6 @@ void TrafficModule::showTrafficForTime(const MapModule& campus) const {
     Console::clear();
     std::cout << snapshot.inputTime << "  " << snapshot.slotName << "  道路拥挤情况\n";
     campus.display().printCongestionMap(campus.graph(), traffic_.levelCodes(snapshot));
-}
-
-void TrafficModule::printTopCongestion(const TrafficSnapshot& snapshot) const {
-    std::vector<std::pair<std::string, int>> counts;
-    for (const auto& pair : snapshot.junctionCounts) {
-        if (traffic_.levelAt(snapshot, pair.first) != CongestionLevel::Clear) {
-            counts.push_back(pair);
-        }
-    }
-    std::sort(counts.begin(), counts.end(),
-              [](const auto& first, const auto& second) {
-                  return first.second > second.second;
-              });
-
-    std::cout << "\n---------------- 当前时段后台人流 ----------------\n";
-    std::cout << "已统计学生课表：" << traffic_.schedule().students().size()
-              << "人\n";
-    if (counts.empty()) {
-        std::cout << "当前没有达到一般拥挤阈值的路口。\n";
-    } else {
-        const std::size_t limit = std::min<std::size_t>(5, counts.size());
-        for (std::size_t index = 0; index < limit; ++index) {
-            const auto& item = counts[index];
-            std::cout << item.first << "  " << item.second << "人  "
-                      << TrafficService::levelName(
-                             traffic_.levelAt(snapshot, item.first))
-                      << '\n';
-        }
-    }
-    std::cout << "--------------------------------------------------\n";
 }
 
 void TrafficModule::showAnnouncements() const {

@@ -30,19 +30,15 @@ public:
     static int parseTime(const std::string& text);
     static int slotForTime(int minutes);
     static std::string slotName(int slot);
-    static const char* levelName(CongestionLevel level);
     static int levelCode(CongestionLevel level);
 
     bool buildSnapshot(const CampusMap& map, const std::string& timeText,
                        TrafficSnapshot& snapshot, std::string& error) const;
 
-    int countAt(const TrafficSnapshot& snapshot,
-                const std::string& junctionNode) const;
     CongestionLevel levelAt(const TrafficSnapshot& snapshot,
                             const std::string& junctionNode) const;
     std::unordered_map<std::string, int> levelCodes(
         const TrafficSnapshot& snapshot) const;
-    const StudentSchedule& schedule() const;
 
 private:
     StudentSchedule schedule_;

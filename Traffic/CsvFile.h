@@ -1,11 +1,11 @@
 #pragma once
 
-#include <filesystem>
 #include <string>
 
 namespace CuoGaoFeng {
 
-// 写完整个临时文件并成功替换后，调用方才更新内存中的记录。
-bool saveCsv(const std::string& path, const std::string& contents, std::string& error);
+// 把完整内容写入数据文件，写入失败时返回错误信息。
+bool saveCsv(const std::string& path, const std::string& contents,
+             std::string& error);
 
 } // namespace CuoGaoFeng
