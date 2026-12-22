@@ -6,64 +6,14 @@
 #include <utility>
 #include <vector>
 
+// 界面总控模块：负责登录、学生端/管理端菜单，并调用账号、评论和导航模块。
 namespace CuoGaoFeng {
 namespace {
 
+// 面板内部文字宽度为 68 列。
 constexpr int kPanelWidth = 68;
 
-bool isWideCodePoint(unsigned int codePoint) {
-    return (codePoint >= 0x1100 && codePoint <= 0x115F) ||
-           (codePoint >= 0x2E80 && codePoint <= 0x303E) ||
-           (codePoint >= 0x3041 && codePoint <= 0x33FF) ||
-           (codePoint >= 0x3400 && codePoint <= 0x4DBF) ||
-           (codePoint >= 0x4E00 && codePoint <= 0x9FFF) ||
-           (codePoint >= 0xA000 && codePoint <= 0xA4CF) ||
-           (codePoint >= 0xAC00 && codePoint <= 0xD7A3) ||
-           (codePoint >= 0xF900 && codePoint <= 0xFAFF) ||
-           (codePoint >= 0xFE10 && codePoint <= 0xFE19) ||
-           (codePoint >= 0xFE30 && codePoint <= 0xFE6F) ||
-           (codePoint >= 0xFF00 && codePoint <= 0xFF60) ||
-           (codePoint >= 0xFFE0 && codePoint <= 0xFFE6);
-}
-
-int displayWidth(const std::string& text) {
-    int width = 0;
-    for (std::size_t i = 0; i < text.size();) {
-        const unsigned char first = static_cast<unsigned char>(text[i]);
-        if (first < 0x80) {
-            ++width;
-            ++i;
-            continue;
-        }
-
-        int extra = 1;
-        unsigned int codePoint = first;
-        if ((first & 0xE0) == 0xC0) {
-            extra = 1;
-            codePoint = first & 0x1F;
-        } else if ((first & 0xF0) == 0xE0) {
-            extra = 2;
-            codePoint = first & 0x0F;
-        } else if ((first & 0xF8) == 0xF0) {
-            extra = 3;
-            codePoint = first & 0x07;
-        } else {
-            ++i;
-            continue;
-        }
-        if (i + static_cast<std::size_t>(extra) + 1 > text.size()) {
-            break;
-        }
-        for (int k = 1; k <= extra; ++k) {
-            codePoint = (codePoint << 6) |
-                        (static_cast<unsigned char>(text[i + static_cast<std::size_t>(k)]) & 0x3F);
-        }
-        width += isWideCodePoint(codePoint) ? 2 : 1;
-        i += static_cast<std::size_t>(extra) + 1;
-    }
-    return width;
-}
-
+// 把一段文字重复 count 次，用于生成边框的填充字符。
 std::string repeatText(const std::string& unit, int count) {
     std::string result;
     for (int i = 0; i < count; ++i) {
@@ -72,10 +22,12 @@ std::string repeatText(const std::string& unit, int count) {
     return result;
 }
 
+// 生成菜单输入提示，例如“请选择 [0-4]：”。
 std::string panelPrompt(const std::string& text) {
     return "\n  > " + text;
 }
 
+// 输出面板的一行水平边框，例如 ╔══════╗。
 void printPanelEdge(const char* left, const char* right) {
     std::string line = left;
     line += repeatText("═", kPanelWidth);
@@ -84,6 +36,7 @@ void printPanelEdge(const char* left, const char* right) {
     std::cout << '\n';
 }
 
+// 输出面板顶部、分隔线和底部边框。
 void printPanelTop() {
     printPanelEdge("╔", "╗");
 }
@@ -96,10 +49,11 @@ void printPanelBottom() {
     printPanelEdge("╚", "╝");
 }
 
+// 输出一行面板内容，按照中文字符的实际宽度补齐空格。
 void printPanelLine(const std::string& text,
                     unsigned char color = Console::Default,
                     bool centered = false) {
-    const int width = displayWidth(text);
+    const int width = Console::textWidth(text);
     int padding = kPanelWidth - width;
     if (padding < 0) {
         padding = 0;
@@ -115,15 +69,18 @@ void printPanelLine(const std::string& text,
     std::cout << '\n';
 }
 
+// 输出身份认证页面下方的分隔线。
 void printInputDivider() {
     Console::writeColored("  " + repeatText("─", kPanelWidth) + "\n", Console::Gray);
 }
 
+// 输出带颜色的字段标签，然后读取用户输入。
 std::string readAuthField(const std::string& label) {
     Console::writeColored("  [ " + label + " ]  ", Console::Cyan);
     return Console::readLine("");
 }
 
+// 把秒数转换为“X分Y秒”或“X小时Y分”的形式。
 std::string formatDuration(int seconds) {
     if (seconds < 60) {
         return std::to_string(seconds) + "秒";
@@ -140,6 +97,7 @@ std::string formatDuration(int seconds) {
            std::to_string(remainMinutes) + "分";
 }
 
+// 把路线经过的道路编号转换成道路名称序列。
 std::string routeRoadNames(const RouteResult& route, const CampusMap& map) {
     std::string result;
     std::string previousName;
@@ -157,6 +115,7 @@ std::string routeRoadNames(const RouteResult& route, const CampusMap& map) {
     return result.empty() ? "无道路名称" : result;
 }
 
+// 三条路线在界面中分别使用青、绿、紫三种颜色。
 unsigned char routeDetailColor(std::size_t index) {
     if (index == 0) {
         return Console::Cyan;
@@ -172,14 +131,17 @@ unsigned char routeDetailColor(std::size_t index) {
 
 } // namespace
 
+// 构造时把外部地图、人流模块传给导航服务，导航服务只保存它们的引用。
 SystemUI::SystemUI(MapModule& campus, TrafficModule& traffic)
     : campus_(campus), traffic_(traffic), navigation_(campus.graph(), traffic.service()) {}
 
+// 加载评论文件和学生账号文件。
 bool SystemUI::load(const std::string& directory, std::string& error) {
     return comments_.load(directory + "/comments.csv", error) &&
            auth_.load(directory + "/users.csv", error);
 }
 
+// 程序主循环：显示登录首页，根据用户选择进行登录或注册。
 void SystemUI::run() {
     while (true) {
         Console::clear();
@@ -197,6 +159,7 @@ void SystemUI::run() {
         if (choice == "1") {
             UserAccount account;
             if (login(account)) {
+                // 根据账号角色进入学生端或管理端。
                 if (account.role == UserRole::Admin) {
                     adminMenu(account);
                 } else {
@@ -213,6 +176,7 @@ void SystemUI::run() {
     }
 }
 
+// 显示登录首页。
 void SystemUI::printLoginScreen() const {
     std::cout << '\n';
     printPanelTop();
@@ -232,6 +196,7 @@ void SystemUI::printLoginScreen() const {
     printPanelBottom();
 }
 
+// 读取用户名和密码，并交给 AuthManager 验证。
 bool SystemUI::login(UserAccount& account) {
     std::cout << '\n';
     printPanelTop();
@@ -262,6 +227,7 @@ bool SystemUI::login(UserAccount& account) {
     return false;
 }
 
+// 显示注册页面，并调用 AuthManager 注册学生账号。
 bool SystemUI::registerStudent() {
     std::cout << '\n';
     printPanelTop();
@@ -292,6 +258,7 @@ bool SystemUI::registerStudent() {
     return true;
 }
 
+// 学生端主菜单。
 void SystemUI::studentMenu(const UserAccount& account) {
     while (true) {
         Console::clear();
@@ -303,6 +270,8 @@ void SystemUI::studentMenu(const UserAccount& account) {
         }
         Console::clear();
         if (choice == "1") {
+            // 进入导航时先重新显示完整地图，再在下方显示导航输入内容。
+            campus_.display().printFullMap();
             navigate();
         } else if (choice == "2") {
             addComment();
@@ -317,6 +286,7 @@ void SystemUI::studentMenu(const UserAccount& account) {
     }
 }
 
+// 显示学生端主菜单面板。
 void SystemUI::printHome(const UserAccount& account) const {
     std::cout << '\n';
     printPanelTop();
@@ -332,6 +302,8 @@ void SystemUI::printHome(const UserAccount& account) const {
     printPanelBottom();
 }
 
+// 智能导航页面。
+// 先读取时间并生成该时段的人流快照，再读取起点和终点，最后计算三条路线。
 void SystemUI::navigate() {
     std::cout << "\n+-------------------- 智能导航 --------------------+\n";
     std::cout << "| 请输入三项信息，系统会在完整地图上绘制方向路线  |\n";
@@ -339,6 +311,7 @@ void SystemUI::navigate() {
     const std::string time = Console::readLine("请输入时间（HH:MM）：");
     TrafficSnapshot snapshot;
     std::string error;
+    // 根据输入时间统计该时段各路口人数，生成人流快照。
     if (!traffic_.service().buildSnapshot(campus_.graph(), time, snapshot, error)) {
         std::cout << error << '\n';
         return;
@@ -354,6 +327,7 @@ void SystemUI::navigate() {
 
     const RouteAdvice advice =
         navigation_.recommendRoutes(start, destination, snapshot);
+    // recommended < 0 说明三条路线都没有找到，无法继续。
     if (advice.recommended < 0) {
         const std::string& routeError = advice.routes[0].error;
         std::cout << "路线查询失败："
@@ -370,6 +344,7 @@ void SystemUI::navigate() {
     std::cout << "目的地：" << campus_.graph().describePlace(recommended.destinationPlace) << '\n';
     std::cout << "地图显示：青色=时间最短  绿色=道路长度最短  紫色=最不拥挤  共用路段按路线颜色交替\n";
     std::vector<std::vector<std::string>> routeNodes;
+    // 按固定顺序保存三条路线的节点序列，地图中的颜色与方案编号对应。
     for (const RouteResult& route : advice.routes) {
         routeNodes.push_back(route.reachable
                                  ? route.nodes
@@ -380,8 +355,10 @@ void SystemUI::navigate() {
     printRouteOptions(advice);
 }
 
+// 发表评论：先修改临时副本，保存成功后才替换内存中的数据。
 void SystemUI::addComment() {
     const std::string text = Console::readLine("请输入评论内容：");
+    // 评论内容不能为空，也不能包含 CSV 分隔符。
     if (text.empty() || text.find(',') != std::string::npos) {
         std::cout << "评论不能为空，也不能包含英文逗号。\n";
         return;
@@ -397,6 +374,7 @@ void SystemUI::addComment() {
     std::cout << "评论已发布。\n";
 }
 
+// 管理端主菜单。
 void SystemUI::adminMenu(const UserAccount& account) {
     while (true) {
         Console::clear();
@@ -432,6 +410,7 @@ void SystemUI::adminMenu(const UserAccount& account) {
     }
 }
 
+// 管理端删除评论。
 void SystemUI::commentManagement() {
     comments_.printAll();
     const std::string id = Console::readLine("输入评论编号删除，直接回车返回：");
@@ -452,6 +431,7 @@ void SystemUI::commentManagement() {
     Console::waitForEnter("按回车键返回管理端菜单……");
 }
 
+// 输出三条路线方案的具体信息和最终推荐。
 void SystemUI::printRouteOptions(const RouteAdvice& advice) const {
     std::cout << "\n==================== 路线方案 ====================\n";
     std::cout << "说明：三条路线已去重，后两条在避开与前序路线完全相同的路径后，按各自目标选择。\n";
