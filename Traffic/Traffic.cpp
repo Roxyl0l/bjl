@@ -31,12 +31,18 @@ bool TrafficService::loadSchedule(const std::string& path, std::string& error) {
     return schedule_.load(path, error);
 }
 
-// 把 "HH:MM" 格式的时间文本解析成从 0 点开始的分钟数。
+// 把 "HH:MM" 格式的时间文本解析成从 0 点开始的分钟数（冒号也可输入中文全角“：”）。
 // 参数 text：用户输入的时间文本；返回：分钟数，格式不合法时返回 -1。
-// 主要步骤：去空白 -> 检查 5 个字符和冒号位置 -> 检查 4 位数字 -> 检查小时、分钟范围 -> 换算成分钟。
+// 主要步骤：去空白 -> 把中文冒号统一成英文冒号 -> 检查 5 个字符和冒号位置 -> 检查 4 位数字 -> 检查小时、分钟范围 -> 换算成分钟。
 int TrafficService::parseTime(const std::string& text) {
     // 先去掉首尾空白，这样 " 11:30 " 也能被正确解析。
-    const std::string value = trim(text);
+    std::string value = trim(text);
+    // 中文输入法打出的全角冒号占 3 个字节，先统一成英文冒号再按原格式解析。
+    const std::string chineseColon = "：";
+    const std::size_t colonPosition = value.find(chineseColon);
+    if (colonPosition != std::string::npos) {
+        value.replace(colonPosition, chineseColon.size(), ":");
+    }
     // 长度必须是 5，并且第 3 个字符是冒号，例如 "11:30"。
     if (value.size() != 5 || value[2] != ':') {
         return -1;
@@ -114,7 +120,7 @@ int TrafficService::levelCode(CongestionLevel level) {
 
 // 根据输入时间和课表生成某一时刻的人流快照。
 // 参数 map：校园地图（用于地点->路口映射以及获取全部节点）；
-//      timeText：用户输入的时间，例如 "11:30"；
+//      time：用户输入的时间，例如 "11:30"；
 //      snapshot：生成的人流快照；error：失败时写入错误原因。
 // 返回：true 表示生成成功；false 表示时间格式不对或不在 07:00~22:00 内。
 // 主要步骤：
@@ -124,13 +130,13 @@ int TrafficService::levelCode(CongestionLevel level) {
 //   4. 根据学生总人数计算一般、拥挤阈值，给每个路口定级；
 //   5. 没有学生经过的地图节点也标记为畅通。
 bool TrafficService::buildSnapshot(const CampusMap& map,
-                                   const std::string& timeText,
+                                   const std::string& time,
                                    TrafficSnapshot& snapshot,
                                    std::string& error) const {
     // 解析时间，格式不对时给出提示。
-    const int minutes = parseTime(timeText);
+    const int minutes = parseTime(time);
     if (minutes < 0) {
-        error = "时间格式应为 HH:MM，例如 11:30";
+        error = "时间格式应为 HH:MM（支持中文冒号 HH：MM），例如 11:30 或 11：30";
         return false;
     }
     // 判断时段，不在 07:00~22:00 内时给出提示。
@@ -143,8 +149,8 @@ bool TrafficService::buildSnapshot(const CampusMap& map,
     // 清空快照后重新填写，避免保留上一次的结果。
     snapshot = {};
     // 记录用户输入的时间、时段编号和时段名称。
-    snapshot.inputTime = timeText;
-    snapshot.slotIndex = slot;
+    snapshot.time = time;
+    snapshot.slot = slot;
     snapshot.slotName = slotName(slot);
 
     // 辅助 lambda：把某个地点所属的路口人数加 1。
@@ -156,7 +162,7 @@ bool TrafficService::buildSnapshot(const CampusMap& map,
             return;
         }
         // 该地点所属路口的经过人数加 1。
-        ++snapshot.junctionCounts[place->junctionNode];
+        ++snapshot.counts[place->junctionNode];
     };
 
     // 遍历所有学生，统计他们当前时段所在地点对应的路口。
@@ -173,23 +179,23 @@ bool TrafficService::buildSnapshot(const CampusMap& map,
     // 阈值随实际后台学生数量动态变化，至少保留 4/8 的保底值。
     // (N*3+29)/30 相当于 N/10 向上取整，即约 10% 的学生经过就算“一般”；
     // (N*6+29)/30 相当于 N/5 向上取整，即约 20% 的学生经过就算“拥挤”。
-    const long long totalStudents =
+    const long long total =
         static_cast<long long>(schedule_.students().size());
     // 一般阈值：至少 4 人，且不少于总人数的约 10%。
-    const int normalThreshold = static_cast<int>(
-        std::max<long long>(4, (totalStudents * 3 + 29) / 30));
+    const int normalLimit = static_cast<int>(
+        std::max<long long>(4, (total * 3 + 29) / 30));
     // 拥挤阈值：至少 8 人，且不少于总人数的约 20%。
-    const int crowdedThreshold = static_cast<int>(
-        std::max<long long>(8, (totalStudents * 6 + 29) / 30));
+    const int crowdLimit = static_cast<int>(
+        std::max<long long>(8, (total * 6 + 29) / 30));
 
     // 遍历有学生经过的路口，按人数和阈值判断拥堵等级。
-    for (const auto& pair : snapshot.junctionCounts) {
+    for (const auto& pair : snapshot.counts) {
         const int count = pair.second;
         CongestionLevel level = CongestionLevel::Clear;
         // 人数达到拥挤阈值时判为拥挤，否则达到一般阈值时判为一般。
-        if (count >= crowdedThreshold) {
+        if (count >= crowdLimit) {
             level = CongestionLevel::Crowded;
-        } else if (count >= normalThreshold) {
+        } else if (count >= normalLimit) {
             level = CongestionLevel::Normal;
         }
         snapshot.levels[pair.first] = level;
@@ -199,7 +205,7 @@ bool TrafficService::buildSnapshot(const CampusMap& map,
     for (const Node* node : map.allNodes()) {
         if (snapshot.levels.find(node->id) == snapshot.levels.end()) {
             snapshot.levels[node->id] = CongestionLevel::Clear;
-            snapshot.junctionCounts[node->id] = 0;
+            snapshot.counts[node->id] = 0;
         }
     }
     return true;

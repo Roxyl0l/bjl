@@ -8,9 +8,9 @@
 
 
 // 加载路网和地图。两个都成功才算加载成功。
-// roadsPath_ 记住道路 CSV 的路径，之后增删改道路时用它保存。
+// roadsPath_ 记住道路 TXT 文件的路径，之后增删改道路时用它保存。
 bool MapModule::load(const std::string& directory, std::string& error) {
-    roadsPath_ = directory + "/roads.csv";
+    roadsPath_ = directory + "/roads.txt";
     return graph_.load(directory, error) && display_.load(directory + "/map.txt", error);
 }
 
@@ -51,10 +51,10 @@ void MapModule::changeRoad(const std::string& choice) {
             std::cout << "不存在道路 " << roadId << "。\n";
             return;
         }
-        const bool newState = !current->isOpen();
-        graph_.setRoadOpen(roadId, newState);
+        const bool state = !current->isOpen();
+        graph_.setRoadOpen(roadId, state);
         if (graph_.saveRoads(roadsPath_, error)) {
-            std::cout << roadId << (newState ? " 已恢复开放。\n" : " 已关闭。\n");
+            std::cout << roadId << (state ? " 已恢复开放。\n" : " 已关闭。\n");
         } else {
             std::cout << error << '\n';
         }
@@ -122,4 +122,3 @@ void MapModule::changeRoad(const std::string& choice) {
         std::cout << "请输入 0、1、2、3 或 4。\n";
     }
 }
-

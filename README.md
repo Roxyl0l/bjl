@@ -16,7 +16,7 @@
 三个模块之间的关系：
 
 - `Map` 维护唯一的路网对象 `CampusMap`，提供地点、道路查询和道路修改功能；同时通过 `MapDisplay` 负责字符地图绘制。
-- `Traffic` 根据 `schedule.csv` 中的学生课表，在指定时间统计各统计路口的人数，并转换成畅通、一般、拥挤三个等级；公告管理也放在这个模块。
+- `Traffic` 根据 `schedule.txt` 中的学生课表，在指定时间统计各统计路口的人数，并转换成畅通、一般、拥挤三个等级；公告管理也放在这个模块。
 - `Navigation` 负责登录注册、路线搜索与多方案计算、评论和学生端/管理端界面，使用 `Map` 的路网和 `Traffic` 的拥挤状态完成导航。
 - `Navigation` 中定义 `RouteStrategy` 基类和三个派生类，通过虚函数分别实现时间最短、道路长度最短、最不拥挤三种选路策略，体现继承和多态。
 - 根目录的 [main.cpp](main.cpp) 创建地图、人流和界面对象，各模块在 `load()` 中读取自己负责的数据。三个模块共享同一个道路图，管理员修改道路后，后续查询直接使用修改后的图。
@@ -70,7 +70,7 @@
 
 导航结果不会默认推荐某条路线；显示三条方案后，学生可以输入编号单独查看其中一条路线。
 
-字符地图会同时绘制三条路线：青色表示时间最短，绿色表示道路长度最短，紫色表示最不拥挤；多条路线共用的路段按这些路线的颜色交替显示。
+字符地图会同时绘制三条路线：青色表示时间最短，绿色表示道路长度最短，紫色表示最不拥挤；多条路线共用的路段按这些路线的颜色交替显示。路线颜色、共用路段、行进方向、起终点和路口拥挤标记的图例放在地图右侧索引区。
 
 ### 地图与终端界面
 
@@ -112,13 +112,13 @@
 │   └── SystemUI.h/.cpp     学生端、管理端菜单
 └── data/                   运行所需数据
     ├── map.txt             字符地图
-    ├── nodes.csv           路网节点
-    ├── roads.csv           道路
-    ├── places.csv          地点入口和统计路口
-    ├── schedule.csv        模拟学生课表
-    ├── users.csv           账号数据
-    ├── announcements.csv   公告数据
-    └── comments.csv        评论数据
+    ├── nodes.txt           路网节点
+    ├── roads.txt           道路
+    ├── places.txt          地点入口和统计路口
+    ├── schedule.txt        模拟学生课表
+    ├── users.txt           账号数据
+    ├── announcements.txt   公告数据
+    └── comments.txt        评论数据
 ```
 
 ## 四、运行方式
@@ -171,10 +171,12 @@ g++ -std=c++11 -O2 -static -o cuo_gao_feng.exe main.cpp Map/CampusMap.cpp Map/Ro
 | 文件 | 用途 |
 |---|---|
 | [data/map.txt](data/map.txt) | 字符地图，包含已补充的道路 |
-| [data/nodes.csv](data/nodes.csv) | 节点编号及在地图上的行、列位置 |
-| [data/roads.csv](data/roads.csv) | 道路编号、两端节点、长度、开放状态、名称 |
-| [data/places.csv](data/places.csv) | 地点名称、入口节点和用于统计人流的统计路口 |
-| [data/schedule.csv](data/schedule.csv) | 50000 份模拟课表，每行依次为 `student_id,name,T1,T2,T3,T4,T5` |
-| [data/users.csv](data/users.csv) | 登录与注册使用的账号、密码和角色 |
-| [data/announcements.csv](data/announcements.csv) | 公告数据 |
-| [data/comments.csv](data/comments.csv) | 校园评论数据 |
+| [data/nodes.txt](data/nodes.txt) | 节点编号及在地图上的行、列位置 |
+| [data/roads.txt](data/roads.txt) | 道路编号、两端节点、长度、开放状态、名称 |
+| [data/places.txt](data/places.txt) | 地点名称、入口节点和用于统计人流的统计路口 |
+| [data/schedule.txt](data/schedule.txt) | 50000 份模拟课表，每行依次为 `student_id,name,T1,T2,T3,T4,T5` |
+| [data/users.txt](data/users.txt) | 登录与注册使用的账号、密码和角色 |
+| [data/announcements.txt](data/announcements.txt) | 公告数据 |
+| [data/comments.txt](data/comments.txt) | 校园评论数据 |
+
+以上数据文件均为 UTF-8 文本。除字符地图 `map.txt` 外，其余文件均以英文逗号分隔字段，首行为表头。

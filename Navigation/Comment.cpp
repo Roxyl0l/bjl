@@ -33,13 +33,13 @@ bool CommentManager::load(const std::string& path, std::string& error) {
     std::string line;
     // 表头用于判断评论文件格式：旧格式有 road 字段，新格式只有 id,text。
     std::getline(input, line);
-    const bool legacyFormat = line.find("road") != std::string::npos;
+    const bool oldFormat = line.find("road") != std::string::npos;
     while (std::getline(input, line)) {
         if (line.empty()) {
             continue;
         }
         const auto fields = split(line, ',');
-        if (legacyFormat) {
+        if (oldFormat) {
             // 旧格式：id,road,text，只保留编号和评论内容。
             if (fields.size() >= 3) {
                 comments_.push_back({fields[0], fields[2]});
@@ -91,10 +91,10 @@ bool CommentManager::add(const std::string& text) {
 bool CommentManager::remove(const std::string& id) {
     // remove_if 把要删除的评论移到容器末尾，erase 再真正删除。
     // [&id] 是 lambda 捕获，表示匿名函数里可以直接使用外部的 id。
-    const auto oldSize = comments_.size();
+    const auto oldCount = comments_.size();
     comments_.erase(
         std::remove_if(comments_.begin(), comments_.end(),
                        [&id](const Comment& comment) { return comment.id == id; }),
         comments_.end());
-    return comments_.size() != oldSize;
+    return comments_.size() != oldCount;
 }

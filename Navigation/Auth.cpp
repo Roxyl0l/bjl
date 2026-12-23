@@ -72,10 +72,10 @@ bool AuthManager::authenticate(const std::string& username,
                               const std::string& password,
                               UserAccount& account) const {
     // 遍历内存中的账号列表，找到用户名和密码都匹配的账号。
-    for (const auto& candidate : accounts_) {
-        if (candidate.username == username && candidate.password == password) {
+    for (const auto& item : accounts_) {
+        if (item.username == username && item.password == password) {
             // 把匹配到的账号复制给调用者，界面据此判断角色。
-            account = candidate;
+            account = item;
             return true;
         }
     }

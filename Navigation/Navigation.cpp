@@ -36,14 +36,14 @@ struct QueueCompare {
 // 根据选路目标获取对应的策略对象。
 // 返回基类引用，后面调用 cost()/better() 时会自动执行派生类的实现，
 // 这就是多态的体现。
-static const RouteStrategy& strategyFor(RoutePreference preference) {
+static const RouteStrategy& strategyFor(RoutePreference pref) {
     static const FastestRouteStrategy fastest;
     static const ShortestRouteStrategy shortest;
     static const LeastCrowdedRouteStrategy leastCrowded;
-    if (preference == RoutePreference::Fastest) {
+    if (pref == RoutePreference::Fastest) {
         return fastest;
     }
-    if (preference == RoutePreference::Shortest) {
+    if (pref == RoutePreference::Shortest) {
         return shortest;
     }
     return leastCrowded;
@@ -67,33 +67,33 @@ static bool isSelected(const RouteResult& candidate,
 
 // 核心寻路函数：使用 Dijkstra 算法搜索一条路线。
 // map：路网；traffic：当前时间的人流快照；
-// strategy：选路目标；bannedRoads：本次搜索禁止使用的道路。
+// strategy：选路目标；banned：本次搜索禁止使用的道路。
 static RouteResult findRouteInternal(
     const CampusMap& map, const TrafficService& traffic,
-    const std::string& startPlace, const std::string& destinationPlace,
+    const std::string& fromPlace, const std::string& toPlace,
     const TrafficSnapshot& snapshot, const RouteStrategy& strategy,
-    const BannedRoads& bannedRoads) {
+    const BannedRoads& banned) {
     RouteResult result;
     // 先检查起点和终点是否存在。
-    const Place* start = map.findPlace(startPlace);
-    const Place* destination = map.findPlace(destinationPlace);
+    const Place* start = map.findPlace(fromPlace);
+    const Place* destination = map.findPlace(toPlace);
     if (!start || !destination) {
         result.error = "起点或终点不存在，请使用地图中的地点编号";
         return result;
     }
 
-    result.startPlace = start->id;
-    result.destinationPlace = destination->id;
+    result.fromPlace = start->id;
+    result.toPlace = destination->id;
 
     // queue：待处理的节点，按累计代价从小到大取出。
     // best：记录每个节点当前已知的最小代价。
-    // previous/previousRoad：记录每个节点是从哪个节点、哪条道路走过来的，
+    // prev/prevRoad：记录每个节点是从哪个节点、哪条道路走过来的，
     // 用于最后倒推整条路线。
     std::priority_queue<QueueState, std::vector<QueueState>, QueueCompare> queue;
     std::unordered_map<std::string, ObjectiveCost> best;
-    std::unordered_map<std::string, std::string> previous;
-    std::unordered_map<std::string, std::string> previousRoad;
-    std::unordered_set<std::string> targetEntries(destination->entryNodes.begin(),
+    std::unordered_map<std::string, std::string> prev;
+    std::unordered_map<std::string, std::string> prevRoad;
+    std::unordered_set<std::string> targets(destination->entryNodes.begin(),
                                                   destination->entryNodes.end());
 
     // 一个地点可能有多个入口，把起点的所有入口都作为初始节点，
@@ -116,7 +116,7 @@ static RouteResult findRouteInternal(
             continue;
         }
         // 到达任意一个终点入口节点，就找到了最优路线。
-        if (targetEntries.find(state.node) != targetEntries.end()) {
+        if (targets.find(state.node) != targets.end()) {
             reached = state.node;
             break;
         }
@@ -126,7 +126,7 @@ static RouteResult findRouteInternal(
         for (std::size_t i = 0; i < neighbors.size(); ++i) {
             const Neighbor& neighbor = neighbors[i];
             // 计算不同备选路线时，会临时禁止部分道路。
-            if (bannedRoads.find(neighbor.roadId) != bannedRoads.end()) {
+            if (banned.find(neighbor.roadId) != banned.end()) {
                 continue;
             }
             const Road* road = map.findRoad(neighbor.roadId);
@@ -146,8 +146,8 @@ static RouteResult findRouteInternal(
             // 如果新代价更小，就更新该节点的最优代价和前驱信息。
             if (old == best.end() || candidate < old->second) {
                 best[neighbor.nodeId] = candidate;
-                previous[neighbor.nodeId] = state.node;
-                previousRoad[neighbor.nodeId] = neighbor.roadId;
+                prev[neighbor.nodeId] = state.node;
+                prevRoad[neighbor.nodeId] = neighbor.roadId;
                 queue.push(QueueState{candidate, neighbor.nodeId});
             }
         }
@@ -158,47 +158,47 @@ static RouteResult findRouteInternal(
         return result;
     }
 
-    // 从终点沿着 previous 倒推到起点，得到逆序的节点和道路。
-    std::vector<std::string> reversedNodes;
-    std::vector<std::string> reversedRoads;
+    // 从终点沿着 prev 倒推到起点，得到逆序的节点和道路。
+    std::vector<std::string> pathNodes;
+    std::vector<std::string> pathRoads;
     std::string current = reached;
     while (true) {
-        reversedNodes.push_back(current);
-        const auto previousIt = previous.find(current);
-        if (previousIt == previous.end()) {
+        pathNodes.push_back(current);
+        const auto prevIt = prev.find(current);
+        if (prevIt == prev.end()) {
             break;
         }
-        reversedRoads.push_back(previousRoad.at(current));
-        current = previousIt->second;
+        pathRoads.push_back(prevRoad.at(current));
+        current = prevIt->second;
     }
-    std::reverse(reversedNodes.begin(), reversedNodes.end());
-    std::reverse(reversedRoads.begin(), reversedRoads.end());
+    std::reverse(pathNodes.begin(), pathNodes.end());
+    std::reverse(pathRoads.begin(), pathRoads.end());
 
     // 保存最终路线。
     result.reachable = true;
-    result.startEntry = reversedNodes.front();
-    result.destinationEntry = reversedNodes.back();
-    result.nodes = reversedNodes;
-    result.roads = reversedRoads;
+    result.fromNode = pathNodes.front();
+    result.toNode = pathNodes.back();
+    result.nodes = pathNodes;
+    result.roads = pathRoads;
 
     // 统计道路总长度。
     for (std::size_t i = 0; i < result.roads.size(); ++i) {
         const Road* road = map.findRoad(result.roads[i]);
         if (road) {
-            result.distanceMeters += road->meters();
+            result.distance += road->meters();
         }
     }
     // 统计所有经过路口的拥挤避让代价（起点不计，每到达一个节点计一次）。
     for (std::size_t i = 1; i < result.nodes.size(); ++i) {
-        result.congestionPenalty += NavigationService::penaltyFor(
+        result.delay += NavigationService::penaltyFor(
             traffic.levelAt(snapshot, result.nodes[i]));
     }
     // 预计用时 = 道路长度 / 1.25 + 路口拥挤延误。
     // 这里统一换算成 0.1 秒单位，避免使用小数。
-    const long long timeTenths =
-        static_cast<long long>(result.distanceMeters) * 8 +
-        static_cast<long long>(result.congestionPenalty) * 10;
-    result.travelTimeSeconds = static_cast<int>((timeTenths + 5) / 10);
+    const long long tenths =
+        static_cast<long long>(result.distance) * 8 +
+        static_cast<long long>(result.delay) * 10;
+    result.timeSec = static_cast<int>((tenths + 5) / 10);
     return result;
 }
 
@@ -221,11 +221,11 @@ static void considerCandidate(const RouteResult& candidate,
 // 因此通过禁止某段道路就能把它找出来。
 static RouteResult findBestDistinctRoute(
     const CampusMap& map, const TrafficService& traffic,
-    const std::string& startPlace, const std::string& destinationPlace,
+    const std::string& fromPlace, const std::string& toPlace,
     const TrafficSnapshot& snapshot, const RouteStrategy& strategy,
     const std::vector<RouteResult>& selected) {
     if (selected.empty()) {
-        return findRouteInternal(map, traffic, startPlace, destinationPlace,
+        return findRouteInternal(map, traffic, fromPlace, toPlace,
                                  snapshot, strategy, BannedRoads());
     }
 
@@ -236,7 +236,7 @@ static RouteResult findBestDistinctRoute(
             BannedRoads banned;
             banned.insert(selected[0].roads[i]);
             considerCandidate(
-                findRouteInternal(map, traffic, startPlace, destinationPlace,
+                findRouteInternal(map, traffic, fromPlace, toPlace,
                                   snapshot, strategy, banned),
                 selected, strategy, best);
         }
@@ -248,8 +248,8 @@ static RouteResult findBestDistinctRoute(
                 banned.insert(selected[0].roads[i]);
                 banned.insert(selected[1].roads[j]);
                 considerCandidate(
-                    findRouteInternal(map, traffic, startPlace,
-                                      destinationPlace, snapshot, strategy,
+                    findRouteInternal(map, traffic, fromPlace,
+                                      toPlace, snapshot, strategy,
                                       banned),
                     selected, strategy, best);
             }
@@ -280,13 +280,13 @@ std::pair<long long, long long> FastestRouteStrategy::cost(
 bool FastestRouteStrategy::better(const RouteResult& candidate,
                                   const RouteResult& current) const {
     // 先比较预计用时，再比较拥挤代价，最后比较总长度。
-    if (candidate.travelTimeSeconds != current.travelTimeSeconds) {
-        return candidate.travelTimeSeconds < current.travelTimeSeconds;
+    if (candidate.timeSec != current.timeSec) {
+        return candidate.timeSec < current.timeSec;
     }
-    if (candidate.congestionPenalty != current.congestionPenalty) {
-        return candidate.congestionPenalty < current.congestionPenalty;
+    if (candidate.delay != current.delay) {
+        return candidate.delay < current.delay;
     }
-    return candidate.distanceMeters < current.distanceMeters;
+    return candidate.distance < current.distance;
 }
 
 const char* ShortestRouteStrategy::name() const {
@@ -302,13 +302,13 @@ std::pair<long long, long long> ShortestRouteStrategy::cost(
 bool ShortestRouteStrategy::better(const RouteResult& candidate,
                                    const RouteResult& current) const {
     // 先比较总长度，再比较拥挤代价，最后比较用时。
-    if (candidate.distanceMeters != current.distanceMeters) {
-        return candidate.distanceMeters < current.distanceMeters;
+    if (candidate.distance != current.distance) {
+        return candidate.distance < current.distance;
     }
-    if (candidate.congestionPenalty != current.congestionPenalty) {
-        return candidate.congestionPenalty < current.congestionPenalty;
+    if (candidate.delay != current.delay) {
+        return candidate.delay < current.delay;
     }
-    return candidate.travelTimeSeconds < current.travelTimeSeconds;
+    return candidate.timeSec < current.timeSec;
 }
 
 const char* LeastCrowdedRouteStrategy::name() const {
@@ -324,13 +324,13 @@ std::pair<long long, long long> LeastCrowdedRouteStrategy::cost(
 bool LeastCrowdedRouteStrategy::better(const RouteResult& candidate,
                                        const RouteResult& current) const {
     // 先比较拥挤代价，再比较总长度，最后比较用时。
-    if (candidate.congestionPenalty != current.congestionPenalty) {
-        return candidate.congestionPenalty < current.congestionPenalty;
+    if (candidate.delay != current.delay) {
+        return candidate.delay < current.delay;
     }
-    if (candidate.distanceMeters != current.distanceMeters) {
-        return candidate.distanceMeters < current.distanceMeters;
+    if (candidate.distance != current.distance) {
+        return candidate.distance < current.distance;
     }
-    return candidate.travelTimeSeconds < current.travelTimeSeconds;
+    return candidate.timeSec < current.timeSec;
 }
 
 NavigationService::NavigationService(const CampusMap& map,
@@ -350,28 +350,28 @@ int NavigationService::penaltyFor(CongestionLevel level) {
     return 0;
 }
 
-const char* NavigationService::preferenceName(RoutePreference preference) {
+const char* NavigationService::preferenceName(RoutePreference pref) {
     // 通过基类接口调用派生类的 name()。
-    return strategyFor(preference).name();
+    return strategyFor(pref).name();
 }
 
 // 查询一条指定目标的路线；对外接口，内部调用 Dijkstra。
 RouteResult NavigationService::findRoute(
-    const std::string& startPlace, const std::string& destinationPlace,
-    const TrafficSnapshot& snapshot, RoutePreference preference) const {
-    return findRouteInternal(map_, traffic_, startPlace, destinationPlace,
-                             snapshot, strategyFor(preference), BannedRoads());
+    const std::string& fromPlace, const std::string& toPlace,
+    const TrafficSnapshot& snapshot, RoutePreference pref) const {
+    return findRouteInternal(map_, traffic_, fromPlace, toPlace,
+                             snapshot, strategyFor(pref), BannedRoads());
 }
 
 // 计算三条不同路线。
 RouteAdvice NavigationService::recommendRoutes(
-    const std::string& startPlace, const std::string& destinationPlace,
+    const std::string& fromPlace, const std::string& toPlace,
     const TrafficSnapshot& snapshot) const {
     RouteAdvice advice;
     // 第一条：时间最短路线。
     advice.routes[0] = findRouteInternal(
-        map_, traffic_, startPlace, destinationPlace, snapshot,
-        strategyFor(advice.preferences[0]), BannedRoads());
+        map_, traffic_, fromPlace, toPlace, snapshot,
+        strategyFor(advice.goals[0]), BannedRoads());
     if (!advice.routes[0].reachable) {
         return advice;
     }
@@ -381,8 +381,8 @@ RouteAdvice NavigationService::recommendRoutes(
     selected.push_back(advice.routes[0]);
     for (std::size_t i = 1; i < advice.routes.size(); ++i) {
         advice.routes[i] = findBestDistinctRoute(
-            map_, traffic_, startPlace, destinationPlace, snapshot,
-            strategyFor(advice.preferences[i]), selected);
+            map_, traffic_, fromPlace, toPlace, snapshot,
+            strategyFor(advice.goals[i]), selected);
         if (advice.routes[i].reachable) {
             selected.push_back(advice.routes[i]);
         }

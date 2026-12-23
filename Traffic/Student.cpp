@@ -104,10 +104,10 @@ bool StudentSchedule::load(const std::string& path, std::string& error) {
         return false;
     }
 
-    // 从第二行开始逐行读取学生数据，lineNumber 用于报错时指出行号。
-    int lineNumber = 1;
+    // 从第二行开始逐行读取学生数据，lineNo 用于报错时指出行号。
+    int lineNo = 1;
     while (std::getline(input, line)) {
-        ++lineNumber;
+        ++lineNo;
         // 跳过空行。
         if (trim(line).empty()) {
             continue;
@@ -115,7 +115,7 @@ bool StudentSchedule::load(const std::string& path, std::string& error) {
         // 按逗号拆分当前行，并检查列数以及学号、姓名是否为空。
         const auto fields = split(line, ',');
         if (fields.size() != 7 || fields[0].empty() || fields[1].empty()) {
-            error = "课表第 " + std::to_string(lineNumber) + " 行格式错误";
+            error = "课表第 " + std::to_string(lineNo) + " 行格式错误";
             return false;
         }
         // 第 3~7 列依次是 T1~T5 五个时段的地点编号。

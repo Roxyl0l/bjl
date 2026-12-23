@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-// 账号模块：读取 users.csv，完成登录验证和学生注册。
+// 账号模块：读取 users.txt，完成登录验证和学生注册。
 
 // 用户角色。
 enum class UserRole {
@@ -45,4 +45,3 @@ private:
     std::string path_;                    // 账号文件路径
     std::vector<UserAccount> accounts_;   // 内存中的全部账号
 };
-

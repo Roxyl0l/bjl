@@ -1,6 +1,6 @@
 // CampusMap.cpp
 // CampusMap 类的实现：
-// 1. 读取并校验 nodes.csv、places.csv、roads.csv；
+// 1. 读取并校验 nodes.txt、places.txt、roads.txt；
 // 2. 建立邻接表，支持查询和画图；
 // 3. 提供道路的增删改查及保存功能。
 
@@ -60,9 +60,9 @@ static bool parseBool(const std::string& text) {
 
 // 只把英文字母转成小写，用于编号的不区分大小写比较。
 static std::string lowerAscii(std::string value) {
-    for (char& character : value) {
-        character = static_cast<char>(
-            std::tolower(static_cast<unsigned char>(character)));
+    for (char& ch : value) {
+        ch = static_cast<char>(
+            std::tolower(static_cast<unsigned char>(ch)));
     }
     return value;
 }
@@ -70,10 +70,10 @@ static std::string lowerAscii(std::string value) {
 
 // 加载整个路网。
 // 主要步骤：
-// 1. 清空旧数据，分别读取节点、地点、道路三个 CSV；
+// 1. 清空旧数据，分别读取节点、地点、道路三个 TXT 文件；
 // 2. 根据道路建立双向邻接表；
 // 3. 最后检查地点引用的节点是否都存在。
-bool CampusMap::load(const std::string& dataDirectory, std::string& error) {
+bool CampusMap::load(const std::string& dataDir, std::string& error) {
     nodes_.clear();
     places_.clear();
     roads_.clear();
@@ -82,9 +82,9 @@ bool CampusMap::load(const std::string& dataDirectory, std::string& error) {
     placeOrder_.clear();
     roadOrder_.clear();
 
-    const std::string nodesPath = dataDirectory + "/nodes.csv";
-    const std::string placesPath = dataDirectory + "/places.csv";
-    const std::string roadsPath = dataDirectory + "/roads.csv";
+    const std::string nodesPath = dataDir + "/nodes.txt";
+    const std::string placesPath = dataDir + "/places.txt";
+    const std::string roadsPath = dataDir + "/roads.txt";
 
     // 第一步：读取节点文件（id,row,col），忽略第一行表头。
     std::ifstream nodesFile(nodesPath);
@@ -228,9 +228,9 @@ const Road* CampusMap::findRoad(const std::string& id) const {
 // 在 first 的邻接表中查找与 second 相连的记录，再返回对应道路。
 const Road* CampusMap::findRoadBetween(const std::string& first,
                                        const std::string& second) const {
-    const auto neighborsIt = adjacency_.find(first);
-    if (neighborsIt != adjacency_.end()) {
-        for (const Neighbor& neighbor : neighborsIt->second) {
+    const auto it = adjacency_.find(first);
+    if (it != adjacency_.end()) {
+        for (const Neighbor& neighbor : it->second) {
             if (neighbor.nodeId == second) {
                 return findRoad(neighbor.roadId);
             }
@@ -388,9 +388,9 @@ std::string CampusMap::resolvePlaceId(const std::string& typed) const {
     if (places_.find(typed) != places_.end()) {
         return typed;
     }
-    const std::string lowered = lowerAscii(typed);
+    const std::string lower = lowerAscii(typed);
     for (const auto& pair : places_) {
-        if (lowerAscii(pair.first) == lowered || pair.second.name == typed) {
+        if (lowerAscii(pair.first) == lower || pair.second.name == typed) {
             return pair.first;
         }
     }

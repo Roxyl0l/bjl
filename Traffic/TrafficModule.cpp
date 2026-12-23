@@ -14,16 +14,16 @@
 // 返回：true 表示两个文件都加载成功；任何一个失败都返回 false。
 // 这里用 && 连接两次加载：课表加载失败时不会继续加载公告。
 bool TrafficModule::load(const std::string& directory, std::string& error) {
-    return traffic_.loadSchedule(directory + "/schedule.csv", error) &&
-           announcements_.load(directory + "/announcements.csv", error);
+    return traffic_.loadSchedule(directory + "/schedule.txt", error) &&
+           announcements_.load(directory + "/announcements.txt", error);
 }
 
 // 查询某个时间的道路拥挤情况，并在地图上显示。
 // 参数 campus：校园地图模块，提供路网图和地图显示对象。
 // 主要步骤：读取时间 -> 生成人流快照 -> 清屏 -> 打印时间/时段标题 -> 让地图按拥堵等级着色。
 void TrafficModule::showTrafficForTime(const MapModule& campus) const {
-    // 读取用户输入的时间（HH:MM）。
-    const std::string time = Console::readLine("请输入时间（HH:MM）：");
+    // 读取用户输入的时间（HH:MM，也接受中文冒号）。
+    const std::string time = Console::readLine("请输入时间（HH:MM，也支持 HH：MM）：");
     // 用当前时间和课表生成人流快照。
     TrafficSnapshot snapshot;
     std::string error;
@@ -34,7 +34,7 @@ void TrafficModule::showTrafficForTime(const MapModule& campus) const {
     }
     // 成功后再清屏并显示结果，避免错误信息被清掉。
     Console::clear();
-    std::cout << snapshot.inputTime << "  " << snapshot.slotName << "  道路拥挤情况\n";
+    std::cout << snapshot.time << "  " << snapshot.slotName << "  道路拥挤情况\n";
     // 把每个路口的拥堵等级编码交给地图模块，由地图负责着色显示。
     campus.display().printCongestionMap(campus.graph(), traffic_.levelCodes(snapshot));
 }
@@ -75,7 +75,7 @@ void TrafficModule::manageAnnouncements() {
 void TrafficModule::changeAnnouncement(const std::string& choice) {
     // 复制一份当前公告列表，所有修改都先在副本上进行。
     auto pending = announcements_;
-    std::string success;
+    std::string message;
     // 1 和 2 都要输入标题和正文，区别是修改还需要输入公告编号。
     if (choice == "1" || choice == "2") {
         // 判断当前是修改（choice == "2"）还是发布。
@@ -98,7 +98,7 @@ void TrafficModule::changeAnnouncement(const std::string& choice) {
         }
         // 发布时自动生成新编号并追加到副本中。
         if (!edit) pending.add(title, text);
-        success = edit ? "公告已修改。" : "公告已发布。";
+        message = edit ? "公告已修改。" : "公告已发布。";
     } else if (choice == "3") {
         // 删除：按用户输入的编号删除公告。
         const std::string id = Console::readLine("请输入公告编号：");
@@ -106,7 +106,7 @@ void TrafficModule::changeAnnouncement(const std::string& choice) {
             std::cout << "没有找到该公告。\n";
             return;
         }
-        success = "公告已删除。";
+        message = "公告已删除。";
     } else {
         // 其他输入都视为无效菜单项。
         std::cout << "请输入 0、1、2 或 3。\n";
@@ -121,6 +121,5 @@ void TrafficModule::changeAnnouncement(const std::string& choice) {
     }
     // 保存成功后，用修改后的副本替换当前公告列表。
     announcements_ = std::move(pending);
-    std::cout << success << '\n';
+    std::cout << message << '\n';
 }
-

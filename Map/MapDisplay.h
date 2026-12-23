@@ -21,15 +21,15 @@ public:
     void printFullMap() const;
     // 打印完整地图，并从地图正文第一行开始在右侧附加多行文本块。
     void printFullMapWithSidePanel(
-        const std::vector<std::string>& sidePanelLines) const;
+        const std::vector<std::string>& panelLines) const;
     // 打印带多条路线颜色的地图。
     void printRouteMap(const CampusMap& map,
                        const std::vector<std::vector<std::string>>& routes,
-                       const std::unordered_map<std::string, int>& congestionLevels) const;
+                       const std::unordered_map<std::string, int>& levelMap) const;
     // 打印道路拥堵图和道路开关状态的地图。
     void printCongestionMap(
         const CampusMap& map,
-        const std::unordered_map<std::string, int>& congestionLevels) const;
+        const std::unordered_map<std::string, int>& levelMap) const;
 
 private:
     // 叠加结果：lines 是叠加后的每一行文字，
@@ -39,14 +39,14 @@ private:
         std::vector<std::vector<unsigned char>> roles;
     };
 
-    std::vector<std::string> originalLines_;
+    std::vector<std::string> mapLines_;
 
     // 打印若干行文字；roles 不为空时按颜色分段输出。
     void printLines(const std::vector<std::string>& lines,
                     const std::vector<std::vector<unsigned char>>* roles = nullptr,
-                    bool congestionMap = false,
-                    const std::vector<std::string>* sidePanelLines = nullptr,
-                    std::size_t sidePanelStart = 0) const;
+                    bool showLegend = false,
+                    const std::vector<std::string>* panelLines = nullptr,
+                    std::size_t panelStart = 0) const;
     // 输出一行带颜色内容，不在末尾换行。
     void writeColoredContent(
         const std::string& line,
@@ -55,7 +55,7 @@ private:
     OverlayResult overlay(
         const CampusMap& map,
         const std::vector<std::vector<std::string>>& routes,
-        const std::unordered_map<std::string, int>& congestionLevels) const;
+        const std::unordered_map<std::string, int>& levelMap) const;
     // 判断某个字符是否属于可以改写的道路字符。
     static bool paintable(char value);
 };

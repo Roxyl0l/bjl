@@ -20,10 +20,10 @@ struct Announcement {
 };
 
 // 公告管理器：把公告保存在内存的 announcements_ 中，
-// 负责从 announcements.csv 读取、显示和增删改公告，并在需要时写回文件。
+// 负责从 announcements.txt 读取、显示和增删改公告，并在需要时写回文件。
 class AnnouncementManager {
 public:
-    // 从公告 CSV 文件读取公告。
+    // 从公告 TXT 文件读取公告。
     // 参数 path：公告文件路径；error：失败时写入错误原因。
     // 返回：true 表示读取成功；false 表示文件打不开。
     bool load(const std::string& path, std::string& error);
@@ -55,4 +55,3 @@ private:
     // 内存中的公告列表，顺序和文件里的顺序一致。
     std::vector<Announcement> announcements_;
 };
-

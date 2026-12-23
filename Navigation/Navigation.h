@@ -21,15 +21,15 @@ enum class RoutePreference {
 struct RouteResult {
     bool reachable = false;             // 是否找到路线
     std::string error;                  // 找不到路线时的原因
-    std::string startPlace;             // 起点地点编号
-    std::string destinationPlace;       // 终点地点编号
-    std::string startEntry;             // 实际使用的起点入口节点
-    std::string destinationEntry;       // 实际使用的终点入口节点
+    std::string fromPlace;             // 起点地点编号
+    std::string toPlace;       // 终点地点编号
+    std::string fromNode;             // 实际使用的起点入口节点
+    std::string toNode;       // 实际使用的终点入口节点
     std::vector<std::string> nodes;     // 路线经过的节点序列
     std::vector<std::string> roads;     // 路线经过的道路编号序列
-    int distanceMeters = 0;             // 道路总长度（米）
-    int congestionPenalty = 0;          // 路口拥挤避让代价总和
-    int travelTimeSeconds = 0;          // 预计步行时间（秒）
+    int distance = 0;             // 道路总长度（米）
+    int delay = 0;          // 路口拥挤避让代价总和
+    int timeSec = 0;          // 预计步行时间（秒）
 };
 
 // 三种选路目标用同一个接口表示，具体计算由派生类完成。
@@ -74,7 +74,7 @@ public:
 
 // 一次导航返回的全部方案：三种路线。
 struct RouteAdvice {
-    std::array<RoutePreference, 3> preferences{
+    std::array<RoutePreference, 3> goals{
         RoutePreference::Fastest,
         RoutePreference::Shortest,
         RoutePreference::LeastCrowded};
@@ -88,19 +88,19 @@ public:
     NavigationService(const CampusMap& map, const TrafficService& traffic);
 
     // 按指定目标搜索一条路线。
-    RouteResult findRoute(const std::string& startPlace,
-                          const std::string& destinationPlace,
+    RouteResult findRoute(const std::string& fromPlace,
+                          const std::string& toPlace,
                           const TrafficSnapshot& snapshot,
-                          RoutePreference preference) const;
+                          RoutePreference pref) const;
     // 计算三条互不相同的路线。
-    RouteAdvice recommendRoutes(const std::string& startPlace,
-                                const std::string& destinationPlace,
+    RouteAdvice recommendRoutes(const std::string& fromPlace,
+                                const std::string& toPlace,
                                 const TrafficSnapshot& snapshot) const;
 
     // 路口拥挤对应的时间/避让代价：畅通 0，一般 30，拥挤 100。
     static int penaltyFor(CongestionLevel level);
     // 返回选路目标的中文名称。
-    static const char* preferenceName(RoutePreference preference);
+    static const char* preferenceName(RoutePreference pref);
 
 private:
     const CampusMap& map_;           // 路网由地图模块提供

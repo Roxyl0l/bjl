@@ -39,9 +39,9 @@ struct Neighbor {
 // 连接信息，方便寻路和画图；*Order_ 记录加载顺序，保证输出顺序稳定。
 class CampusMap {
 public:
-    // 从 dataDirectory 下的 nodes.csv、places.csv、roads.csv 加载路网。
+// 从 dataDir 下的 nodes.txt、places.txt、roads.txt 加载路网。
     // 成功返回 true；失败返回 false 并把原因写入 error。
-    bool load(const std::string& dataDirectory, std::string& error);
+    bool load(const std::string& dataDir, std::string& error);
 
     // 按编号查找节点、地点或道路，找不到返回 nullptr。
     const Node* findNode(const std::string& id) const;
@@ -83,4 +83,3 @@ private:
     std::vector<std::string> placeOrder_;
     std::vector<std::string> roadOrder_;
 };
-

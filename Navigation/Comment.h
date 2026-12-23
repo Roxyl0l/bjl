@@ -11,7 +11,7 @@ struct Comment {
     std::string text;
 };
 
-// 评论管理器：从 comments.csv 加载评论并支持添加、删除和保存。
+// 评论管理器：从 comments.txt 加载评论并支持添加、删除和保存。
 class CommentManager {
 public:
     // 读取评论文件。
@@ -30,4 +30,3 @@ private:
     std::string path_;                   // 评论文件路径
     std::vector<Comment> comments_;      // 内存中的评论列表
 };
-

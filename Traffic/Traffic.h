@@ -27,13 +27,13 @@ enum class CongestionLevel {
 // 某一时刻的人流快照：记录输入时间、所属时段，以及每个路口的人数和拥堵等级。
 struct TrafficSnapshot {
     // 用户输入的原始时间文本，例如 "11:30"。
-    std::string inputTime;
+    std::string time;
     // 时段名称，例如 "T3 中午（11:30-13:30）"。
     std::string slotName;
     // 时段编号 0~4 分别对应 T1~T5，-1 表示还没有确定时段。
-    int slotIndex = -1;
+    int slot = -1;
     // 路口节点编号 -> 经过该路口的学生人数。
-    std::unordered_map<std::string, int> junctionCounts;
+    std::unordered_map<std::string, int> counts;
     // 路口节点编号 -> 拥堵等级。
     std::unordered_map<std::string, CongestionLevel> levels;
 };
@@ -45,7 +45,7 @@ public:
     // 参数 path：课表 CSV 路径；error：失败时写入错误原因；返回：true 表示加载成功。
     bool loadSchedule(const std::string& path, std::string& error);
 
-    // 把 "HH:MM" 格式的时间文本解析成从 0 点开始的分钟数；格式不合法时返回 -1。
+    // 把 "HH:MM" 格式的时间文本解析成从 0 点开始的分钟数；冒号可用英文 : 或中文 ：，格式不合法时返回 -1。
     static int parseTime(const std::string& text);
     // 根据分钟数判断属于哪个时段，返回 0~4（对应 T1~T5）；不在统计范围内返回 -1。
     static int slotForTime(int minutes);
@@ -56,10 +56,10 @@ public:
 
     // 根据校园地图和输入时间生成某一时刻的人流快照。
     // 参数 map：校园地图，用于查找地点对应的路口以及获取全部节点；
-    //      timeText：用户输入的时间，例如 "11:30"；
+    //      time：用户输入的时间，例如 "11:30"；
     //      snapshot：生成的人流快照；error：失败时写入错误原因。
     // 返回：true 表示成功；时间格式不对或不在 07:00~22:00 内时返回 false。
-    bool buildSnapshot(const CampusMap& map, const std::string& timeText,
+    bool buildSnapshot(const CampusMap& map, const std::string& time,
                        TrafficSnapshot& snapshot, std::string& error) const;
 
     // 查询某个路口的拥堵等级；快照中没有该路口时按“畅通”处理。
@@ -73,4 +73,3 @@ private:
     // 保存从课表文件加载的学生列表。
     StudentSchedule schedule_;
 };
-

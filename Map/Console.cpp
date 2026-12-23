@@ -13,19 +13,19 @@
 // 判断一个 Unicode 码点是否属于“宽字符”（在终端中占 2 列）。
 // 这里列出常见的中文、日文、韩文、全角符号等区间，
 // 例如 0x4E00~0x9FFF 是常用汉字区。
-static bool isWideCodePoint(unsigned int codePoint) {
-    return (codePoint >= 0x1100 && codePoint <= 0x115F) ||
-           (codePoint >= 0x2E80 && codePoint <= 0x303E) ||
-           (codePoint >= 0x3041 && codePoint <= 0x33FF) ||
-           (codePoint >= 0x3400 && codePoint <= 0x4DBF) ||
-           (codePoint >= 0x4E00 && codePoint <= 0x9FFF) ||
-           (codePoint >= 0xA000 && codePoint <= 0xA4CF) ||
-           (codePoint >= 0xAC00 && codePoint <= 0xD7A3) ||
-           (codePoint >= 0xF900 && codePoint <= 0xFAFF) ||
-           (codePoint >= 0xFE10 && codePoint <= 0xFE19) ||
-           (codePoint >= 0xFE30 && codePoint <= 0xFE6F) ||
-           (codePoint >= 0xFF00 && codePoint <= 0xFF60) ||
-           (codePoint >= 0xFFE0 && codePoint <= 0xFFE6);
+static bool isWideCodePoint(unsigned int cp) {
+    return (cp >= 0x1100 && cp <= 0x115F) ||
+           (cp >= 0x2E80 && cp <= 0x303E) ||
+           (cp >= 0x3041 && cp <= 0x33FF) ||
+           (cp >= 0x3400 && cp <= 0x4DBF) ||
+           (cp >= 0x4E00 && cp <= 0x9FFF) ||
+           (cp >= 0xA000 && cp <= 0xA4CF) ||
+           (cp >= 0xAC00 && cp <= 0xD7A3) ||
+           (cp >= 0xF900 && cp <= 0xFAFF) ||
+           (cp >= 0xFE10 && cp <= 0xFE19) ||
+           (cp >= 0xFE30 && cp <= 0xFE6F) ||
+           (cp >= 0xFF00 && cp <= 0xFF60) ||
+           (cp >= 0xFFE0 && cp <= 0xFFE6);
 }
 
 
@@ -56,8 +56,8 @@ std::string Console::readLine(const std::string& prompt) {
 void Console::waitForEnter(const std::string& prompt) {
     // 先换行并显示提示，然后读取一行（内容会被忽略）来等待回车。
     std::cout << '\n' << prompt;
-    std::string ignored;
-    std::getline(std::cin, ignored);
+    std::string dummy;
+    std::getline(std::cin, dummy);
 }
 
 void Console::writeColored(const std::string& value, unsigned char role) {
@@ -109,16 +109,16 @@ int Console::textWidth(const std::string& text) {
         // 根据首字节的高位判断后续还有几个字节，
         // 同时取出首字节中保存的码点起始位。
         int extra = 1;
-        unsigned int codePoint = first;
+        unsigned int cp = first;
         if ((first & 0xE0) == 0xC0) {
             extra = 1;
-            codePoint = first & 0x1F;
+            cp = first & 0x1F;
         } else if ((first & 0xF0) == 0xE0) {
             extra = 2;
-            codePoint = first & 0x0F;
+            cp = first & 0x0F;
         } else if ((first & 0xF8) == 0xF0) {
             extra = 3;
-            codePoint = first & 0x07;
+            cp = first & 0x07;
         } else {
             // 非法的 UTF-8 首字节：跳过它，避免死循环。
             ++i;
@@ -130,13 +130,13 @@ int Console::textWidth(const std::string& text) {
         }
         // 逐字节拼出完整的 Unicode 码点：每个后续字节低 6 位有效。
         for (int k = 1; k <= extra; ++k) {
-            codePoint = (codePoint << 6) |
+            cp = (cp << 6) |
                         (static_cast<unsigned char>(
                              text[i + static_cast<std::size_t>(k)]) &
                          0x3F);
         }
         // 宽字符加 2 列，其他字符加 1 列，然后跳过这整个字符。
-        width += isWideCodePoint(codePoint) ? 2 : 1;
+        width += isWideCodePoint(cp) ? 2 : 1;
         i += static_cast<std::size_t>(extra) + 1;
     }
     return width;
@@ -150,52 +150,52 @@ std::vector<std::string> Console::wrapText(const std::string& text,
         return lines;
     }
     std::string current;
-    int currentWidth = 0;
+    int lineWidth = 0;
     for (std::size_t i = 0; i < text.size();) {
         const unsigned char first = static_cast<unsigned char>(text[i]);
-        int byteCount = 1;
-        unsigned int codePoint = first;
+        int bytes = 1;
+        unsigned int cp = first;
         if (first < 0x80) {
-            byteCount = 1;
+            bytes = 1;
         } else if ((first & 0xE0) == 0xC0) {
-            byteCount = 2;
-            codePoint = first & 0x1F;
+            bytes = 2;
+            cp = first & 0x1F;
         } else if ((first & 0xF0) == 0xE0) {
-            byteCount = 3;
-            codePoint = first & 0x0F;
+            bytes = 3;
+            cp = first & 0x0F;
         } else if ((first & 0xF8) == 0xF0) {
-            byteCount = 4;
-            codePoint = first & 0x07;
+            bytes = 4;
+            cp = first & 0x07;
         } else {
             // 非法 UTF-8 首字节按 1 列处理，避免陷入死循环。
-            if (!current.empty() && currentWidth + 1 > maxWidth) {
+            if (!current.empty() && lineWidth + 1 > maxWidth) {
                 lines.push_back(current);
                 current.clear();
-                currentWidth = 0;
+                lineWidth = 0;
             }
             current.push_back(text[i]);
-            ++currentWidth;
+            ++lineWidth;
             ++i;
             continue;
         }
-        if (i + static_cast<std::size_t>(byteCount) > text.size()) {
+        if (i + static_cast<std::size_t>(bytes) > text.size()) {
             break;
         }
-        for (int k = 1; k < byteCount; ++k) {
-            codePoint = (codePoint << 6) |
+        for (int k = 1; k < bytes; ++k) {
+            cp = (cp << 6) |
                         (static_cast<unsigned char>(
                              text[i + static_cast<std::size_t>(k)]) &
                          0x3F);
         }
-        const int charWidth = isWideCodePoint(codePoint) ? 2 : 1;
-        if (currentWidth + charWidth > maxWidth && !current.empty()) {
+        const int w = isWideCodePoint(cp) ? 2 : 1;
+        if (lineWidth + w > maxWidth && !current.empty()) {
             lines.push_back(current);
             current.clear();
-            currentWidth = 0;
+            lineWidth = 0;
         }
-        current.append(text, i, static_cast<std::size_t>(byteCount));
-        currentWidth += charWidth;
-        i += static_cast<std::size_t>(byteCount);
+        current.append(text, i, static_cast<std::size_t>(bytes));
+        lineWidth += w;
+        i += static_cast<std::size_t>(bytes);
     }
     if (!current.empty() || lines.empty()) {
         lines.push_back(current);
