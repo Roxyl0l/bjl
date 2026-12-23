@@ -10,7 +10,6 @@
 #include <unordered_map>
 #include <vector>
 
-namespace CuoGaoFeng {
 
 // 路网中的一个节点（路口），row/col 是它在地图文本中的行号和列号。
 struct Node {
@@ -85,4 +84,3 @@ private:
     std::vector<std::string> roadOrder_;
 };
 
-} // namespace CuoGaoFeng

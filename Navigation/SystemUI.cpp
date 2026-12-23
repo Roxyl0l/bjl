@@ -7,14 +7,14 @@
 #include <vector>
 
 // 界面总控模块：负责登录、学生端/管理端菜单，并调用账号、评论和导航模块。
-namespace CuoGaoFeng {
-namespace {
 
 // 面板内部文字宽度为 68 列。
 constexpr int kPanelWidth = 68;
+// 地图右侧公告栏内部文字宽度为 48 列，加上左右边框后总宽 50 列。
+constexpr int kAnnouncementInnerWidth = 48;
 
 // 把一段文字重复 count 次，用于生成边框的填充字符。
-std::string repeatText(const std::string& unit, int count) {
+static std::string repeatText(const std::string& unit, int count) {
     std::string result;
     for (int i = 0; i < count; ++i) {
         result += unit;
@@ -23,12 +23,12 @@ std::string repeatText(const std::string& unit, int count) {
 }
 
 // 生成菜单输入提示，例如“请选择 [0-4]：”。
-std::string panelPrompt(const std::string& text) {
+static std::string panelPrompt(const std::string& text) {
     return "\n  > " + text;
 }
 
 // 输出面板的一行水平边框，例如 ╔══════╗。
-void printPanelEdge(const char* left, const char* right) {
+static void printPanelEdge(const char* left, const char* right) {
     std::string line = left;
     line += repeatText("═", kPanelWidth);
     line += right;
@@ -37,22 +37,22 @@ void printPanelEdge(const char* left, const char* right) {
 }
 
 // 输出面板顶部、分隔线和底部边框。
-void printPanelTop() {
+static void printPanelTop() {
     printPanelEdge("╔", "╗");
 }
 
-void printPanelDivider() {
+static void printPanelDivider() {
     printPanelEdge("╠", "╣");
 }
 
-void printPanelBottom() {
+static void printPanelBottom() {
     printPanelEdge("╚", "╝");
 }
 
 // 输出一行面板内容，按照中文字符的实际宽度补齐空格。
-void printPanelLine(const std::string& text,
-                    unsigned char color = Console::Default,
-                    bool centered = false) {
+static void printPanelLine(const std::string& text,
+                           unsigned char color = Console::Default,
+                           bool centered = false) {
     const int width = Console::textWidth(text);
     int padding = kPanelWidth - width;
     if (padding < 0) {
@@ -70,18 +70,18 @@ void printPanelLine(const std::string& text,
 }
 
 // 输出身份认证页面下方的分隔线。
-void printInputDivider() {
+static void printInputDivider() {
     Console::writeColored("  " + repeatText("─", kPanelWidth) + "\n", Console::Gray);
 }
 
 // 输出带颜色的字段标签，然后读取用户输入。
-std::string readAuthField(const std::string& label) {
+static std::string readAuthField(const std::string& label) {
     Console::writeColored("  [ " + label + " ]  ", Console::Cyan);
     return Console::readLine("");
 }
 
 // 把秒数转换为“X分Y秒”或“X小时Y分”的形式。
-std::string formatDuration(int seconds) {
+static std::string formatDuration(int seconds) {
     if (seconds < 60) {
         return std::to_string(seconds) + "秒";
     }
@@ -98,7 +98,8 @@ std::string formatDuration(int seconds) {
 }
 
 // 把路线经过的道路编号转换成道路名称序列。
-std::string routeRoadNames(const RouteResult& route, const CampusMap& map) {
+static std::string routeRoadNames(const RouteResult& route,
+                                  const CampusMap& map) {
     std::string result;
     std::string previousName;
     for (const std::string& roadId : route.roads) {
@@ -116,7 +117,7 @@ std::string routeRoadNames(const RouteResult& route, const CampusMap& map) {
 }
 
 // 三条路线在界面中分别使用青、绿、紫三种颜色。
-unsigned char routeDetailColor(std::size_t index) {
+static unsigned char routeDetailColor(std::size_t index) {
     if (index == 0) {
         return Console::Cyan;
     }
@@ -129,7 +130,64 @@ unsigned char routeDetailColor(std::size_t index) {
     return Console::Gray;
 }
 
-} // namespace
+// 生成公告栏的一行边框。
+static std::string announcementBorder(const char* left, const char* right) {
+    return std::string(left) + repeatText("═", kAnnouncementInnerWidth) + right;
+}
+
+// 生成公告栏的一行内容，并按需要居中或左对齐。
+static std::string announcementLine(const std::string& text,
+                                    bool centered = false) {
+    const int width = Console::textWidth(text);
+    int padding = kAnnouncementInnerWidth - width;
+    if (padding < 0) {
+        padding = 0;
+    }
+    const int leftPadding = centered ? padding / 2 : 0;
+    const int rightPadding = padding - leftPadding;
+    return "║" +
+           std::string(static_cast<std::size_t>(leftPadding), ' ') + text +
+           std::string(static_cast<std::size_t>(rightPadding), ' ') + "║";
+}
+
+// 构建地图右侧的公告栏：显示最近公告，编号、标题和正文自动换行。
+static std::vector<std::string> buildAnnouncementPanel(
+    const std::vector<Announcement>& announcements) {
+    std::vector<std::string> lines;
+    lines.push_back(announcementBorder("╔", "╗"));
+    lines.push_back(announcementLine("最新公告", true));
+    lines.push_back(announcementBorder("╠", "╣"));
+    if (announcements.empty()) {
+        lines.push_back(announcementLine("暂无公告", true));
+    } else {
+        for (std::size_t i = 0; i < announcements.size(); ++i) {
+            const Announcement& announcement = announcements[i];
+            // 公告栏按显示顺序编号：1 表示最新一条，2、3 依次向旧。
+            const std::string heading =
+                "[" + std::to_string(i + 1) + "] " + announcement.title;
+            const std::vector<std::string> headingLines =
+                Console::wrapText(heading, kAnnouncementInnerWidth);
+            for (const std::string& line : headingLines) {
+                lines.push_back(announcementLine(line));
+            }
+            if (!announcement.text.empty()) {
+                // 正文缩进两格，仍限制在公告栏内部宽度以内。
+                const std::vector<std::string> textLines =
+                    Console::wrapText(announcement.text,
+                                      kAnnouncementInnerWidth - 2);
+                for (const std::string& line : textLines) {
+                    lines.push_back(announcementLine("  " + line));
+                }
+            }
+            if (i + 1 < announcements.size()) {
+                lines.push_back(announcementLine(""));
+            }
+        }
+    }
+    lines.push_back(announcementBorder("╚", "╝"));
+    return lines;
+}
+
 
 // 构造时把外部地图、人流模块传给导航服务，导航服务只保存它们的引用。
 SystemUI::SystemUI(MapModule& campus, TrafficModule& traffic)
@@ -262,7 +320,8 @@ bool SystemUI::registerStudent() {
 void SystemUI::studentMenu(const UserAccount& account) {
     while (true) {
         Console::clear();
-        campus_.display().printFullMap();
+        campus_.display().printFullMapWithSidePanel(
+            buildAnnouncementPanel(traffic_.recentAnnouncements(3)));
         printHome(account);
         const std::string choice = Console::readLine(panelPrompt("请选择 [0-4]："));
         if (!std::cin || choice == "0") {
@@ -327,8 +386,8 @@ void SystemUI::navigate() {
 
     const RouteAdvice advice =
         navigation_.recommendRoutes(start, destination, snapshot);
-    // recommended < 0 说明三条路线都没有找到，无法继续。
-    if (advice.recommended < 0) {
+    // 第一条路线都无法到达时，说明起点和终点之间没有可用路线。
+    if (!advice.routes[0].reachable) {
         const std::string& routeError = advice.routes[0].error;
         std::cout << "路线查询失败："
                   << (routeError.empty() ? "当前开放道路无法连接起点和终点"
@@ -337,11 +396,11 @@ void SystemUI::navigate() {
         return;
     }
 
-    const RouteResult& recommended = advice.routes[advice.recommended];
+    const RouteResult& firstRoute = advice.routes[0];
     Console::clear();
     std::cout << "\n查询时间：" << time << "，" << snapshot.slotName << '\n';
-    std::cout << "当前位置：" << campus_.graph().describePlace(recommended.startPlace) << '\n';
-    std::cout << "目的地：" << campus_.graph().describePlace(recommended.destinationPlace) << '\n';
+    std::cout << "当前位置：" << campus_.graph().describePlace(firstRoute.startPlace) << '\n';
+    std::cout << "目的地：" << campus_.graph().describePlace(firstRoute.destinationPlace) << '\n';
     std::cout << "地图显示：青色=时间最短  绿色=道路长度最短  紫色=最不拥挤  共用路段按路线颜色交替\n";
     std::vector<std::vector<std::string>> routeNodes;
     // 按固定顺序保存三条路线的节点序列，地图中的颜色与方案编号对应。
@@ -353,6 +412,39 @@ void SystemUI::navigate() {
     campus_.display().printRouteMap(campus_.graph(), routeNodes,
                                    traffic_.service().levelCodes(snapshot));
     printRouteOptions(advice);
+
+    // 显示三条路线后，可以输入编号只查看其中一条。
+    while (true) {
+        const std::string routeChoice =
+            Console::readLine("\n输入要单独显示的路线编号 [1-3]（直接回车返回）：");
+        if (routeChoice.empty() || routeChoice == "0") {
+            return;
+        }
+        if (routeChoice != "1" && routeChoice != "2" &&
+            routeChoice != "3") {
+            std::cout << "请输入 1、2 或 3。\n";
+            continue;
+        }
+        const std::size_t routeIndex =
+            static_cast<std::size_t>(routeChoice[0] - '1');
+        if (!advice.routes[routeIndex].reachable) {
+            std::cout << "该路线方案不可用。\n";
+            continue;
+        }
+
+        // 清屏后只把选中的路线画到地图上。
+        Console::clear();
+        std::cout << "\n当前仅显示："
+                  << NavigationService::preferenceName(
+                         advice.preferences[routeIndex])
+                  << '\n';
+        std::vector<std::vector<std::string>> singleRoute(3);
+        singleRoute[routeIndex] = advice.routes[routeIndex].nodes;
+        campus_.display().printRouteMap(campus_.graph(), singleRoute,
+                                       traffic_.service().levelCodes(snapshot));
+        printRouteDetail(advice, routeIndex);
+        return;
+    }
 }
 
 // 发表评论：先修改临时副本，保存成功后才替换内存中的数据。
@@ -431,41 +523,29 @@ void SystemUI::commentManagement() {
     Console::waitForEnter("按回车键返回管理端菜单……");
 }
 
-// 输出三条路线方案的具体信息和最终推荐。
+// 输出三条路线方案的具体信息。
+void SystemUI::printRouteDetail(const RouteAdvice& advice,
+                                std::size_t index) const {
+    const RouteResult& route = advice.routes[index];
+    Console::writeColored(
+        "[" + std::to_string(index + 1) + "] " +
+            NavigationService::preferenceName(advice.preferences[index]),
+        routeDetailColor(index));
+    std::cout << '\n';
+    if (!route.reachable) {
+        std::cout << "    方案不可用：" << route.error << '\n';
+        return;
+    }
+    std::cout << "    预计用时：" << formatDuration(route.travelTimeSeconds) << '\n';
+    std::cout << "    总长度：" << route.distanceMeters << "米\n";
+    std::cout << "    拥挤避让代价：" << route.congestionPenalty << '\n';
+    std::cout << "    经过道路：" << routeRoadNames(route, campus_.graph()) << '\n';
+}
+
 void SystemUI::printRouteOptions(const RouteAdvice& advice) const {
     std::cout << "\n==================== 路线方案 ====================\n";
     std::cout << "说明：三条路线已去重，后两条在避开与前序路线完全相同的路径后，按各自目标选择。\n";
     for (std::size_t i = 0; i < advice.routes.size(); ++i) {
-        const RouteResult& route = advice.routes[i];
-        Console::writeColored(
-            "[" + std::to_string(i + 1) + "] " +
-                NavigationService::preferenceName(advice.preferences[i]),
-            routeDetailColor(i));
-        if (static_cast<int>(i) == advice.recommended) {
-            Console::writeColored("  [最推荐]", Console::Yellow);
-        }
-        std::cout << '\n';
-        if (!route.reachable) {
-            std::cout << "    方案不可用：" << route.error << '\n';
-            continue;
-        }
-        std::cout << "    预计用时：" << formatDuration(route.travelTimeSeconds) << '\n';
-        std::cout << "    总长度：" << route.distanceMeters << "米\n";
-        std::cout << "    拥挤避让代价：" << route.congestionPenalty << '\n';
-        std::cout << "    经过道路：" << routeRoadNames(route, campus_.graph()) << '\n';
-    }
-    if (advice.recommended >= 0) {
-        const RouteResult& recommended = advice.routes[advice.recommended];
-        std::cout << "==================================================\n";
-        std::cout << "最推荐：";
-        Console::writeColored(
-            NavigationService::preferenceName(
-                advice.preferences[advice.recommended]),
-            routeDetailColor(advice.recommended));
-        std::cout << "（" << formatDuration(recommended.travelTimeSeconds) << "，"
-                  << recommended.distanceMeters << "米）\n";
-        std::cout << "推荐理由：预计用时最短；若用时相同，优先选择拥挤避让代价更低、总长度更短的方案。\n";
+        printRouteDetail(advice, i);
     }
 }
-
-} // namespace CuoGaoFeng

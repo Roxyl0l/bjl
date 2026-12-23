@@ -9,7 +9,6 @@
 #include <vector>
 
 // 路线计算模块：包含三种选路策略、路线结果结构和导航服务。
-namespace CuoGaoFeng {
 
 // 三种选路目标。
 enum class RoutePreference {
@@ -73,14 +72,13 @@ public:
                 const RouteResult& current) const;
 };
 
-// 一次导航返回的全部方案：三种路线和最终推荐的下标。
+// 一次导航返回的全部方案：三种路线。
 struct RouteAdvice {
     std::array<RoutePreference, 3> preferences{
         RoutePreference::Fastest,
         RoutePreference::Shortest,
         RoutePreference::LeastCrowded};
     std::array<RouteResult, 3> routes;
-    int recommended = -1;
 };
 
 // 导航服务：只在开放道路中搜索路线。
@@ -94,7 +92,7 @@ public:
                           const std::string& destinationPlace,
                           const TrafficSnapshot& snapshot,
                           RoutePreference preference) const;
-    // 计算三条互不相同的路线，并选出最终推荐方案。
+    // 计算三条互不相同的路线。
     RouteAdvice recommendRoutes(const std::string& startPlace,
                                 const std::string& destinationPlace,
                                 const TrafficSnapshot& snapshot) const;
@@ -109,4 +107,3 @@ private:
     const TrafficService& traffic_;  // 路口拥挤状态由人流模块提供
 };
 
-} // namespace CuoGaoFeng

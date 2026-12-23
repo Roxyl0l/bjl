@@ -12,7 +12,6 @@
 #include <unordered_map>
 #include <vector>
 
-namespace CuoGaoFeng {
 
 // 路口拥堵等级。
 // Clear 表示畅通，Normal 表示一般（人流开始增多），Crowded 表示拥挤。
@@ -75,4 +74,3 @@ private:
     StudentSchedule schedule_;
 };
 
-} // namespace CuoGaoFeng

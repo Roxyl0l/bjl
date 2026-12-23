@@ -8,11 +8,9 @@
 #include <utility>
 
 // 评论管理模块的实现。
-namespace CuoGaoFeng {
-namespace {
 
 // 把一行 CSV 文本按逗号拆成多个字段。
-std::vector<std::string> split(const std::string& line, char delimiter) {
+static std::vector<std::string> split(const std::string& line, char delimiter) {
     std::vector<std::string> fields;
     std::stringstream stream(line);
     std::string field;
@@ -22,7 +20,6 @@ std::vector<std::string> split(const std::string& line, char delimiter) {
     return fields;
 }
 
-} // namespace
 
 bool CommentManager::load(const std::string& path, std::string& error) {
     // 保存路径并清空旧评论。
@@ -101,5 +98,3 @@ bool CommentManager::remove(const std::string& id) {
         comments_.end());
     return comments_.size() != oldSize;
 }
-
-} // namespace CuoGaoFeng

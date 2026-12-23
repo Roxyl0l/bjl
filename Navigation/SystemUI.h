@@ -6,7 +6,6 @@
 #include "Comment.h"
 #include "Navigation.h"
 
-namespace CuoGaoFeng {
 
 // 成员三负责账号、导航、评论和菜单，地图及人流模块由 main.cpp 传入。
 class SystemUI {
@@ -41,8 +40,9 @@ private:
     void navigate();
     void addComment();
     void commentManagement();
-    // 输出三条路线方案和推荐结果。
+    // 输出三条路线方案。
     void printRouteOptions(const RouteAdvice& advice) const;
+    // 输出其中一条路线的详细信息。
+    void printRouteDetail(const RouteAdvice& advice, std::size_t index) const;
 };
 
-} // namespace CuoGaoFeng

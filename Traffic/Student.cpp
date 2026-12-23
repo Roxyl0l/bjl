@@ -8,15 +8,13 @@
 #include <fstream>
 #include <sstream>
 
-namespace CuoGaoFeng {
 
-// 本文件内部使用的辅助函数，放在匿名命名空间中，避免被其他文件看到。
-namespace {
+// 以下辅助函数只在本文件内部使用。
 
 // 去掉字符串首尾的空白字符（空格、制表符、换行等）。
 // 参数 value：待处理的字符串（按值传入，函数内直接修改副本）。
 // 返回：去掉首尾空白后的新字符串。
-std::string trim(std::string value) {
+static std::string trim(std::string value) {
     // 从末尾开始，逐个删除空白字符。
     while (!value.empty() && std::isspace(static_cast<unsigned char>(value.back()))) {
         value.pop_back();
@@ -33,7 +31,7 @@ std::string trim(std::string value) {
 // 按分隔符把一行 CSV 拆成多个字段，并对每个字段去掉首尾空白。
 // 参数 line：CSV 的一行内容；delimiter：分隔符，本项目使用英文逗号 ','。
 // 返回：拆分后的字段列表。
-std::vector<std::string> split(const std::string& line, char delimiter) {
+static std::vector<std::string> split(const std::string& line, char delimiter) {
     std::vector<std::string> fields;
     // 用 stringstream 配合 getline，按分隔符依次读出每个字段。
     std::stringstream stream(line);
@@ -48,7 +46,6 @@ std::vector<std::string> split(const std::string& line, char delimiter) {
     return fields;
 }
 
-} // namespace
 
 // 构造函数：把传入的学号、姓名和地点数组移动到成员变量中，避免多余拷贝。
 Student::Student(std::string id, std::string name,
@@ -143,5 +140,3 @@ bool StudentSchedule::load(const std::string& path, std::string& error) {
 const std::vector<Student>& StudentSchedule::students() const {
     return students_;
 }
-
-} // namespace CuoGaoFeng

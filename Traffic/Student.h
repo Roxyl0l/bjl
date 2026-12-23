@@ -8,7 +8,6 @@
 // Student 表示一名学生（学号、姓名和 T1~T5 五个时段的地点编号）；
 // StudentSchedule 负责从课表 CSV 文件读取全部学生数据。
 
-namespace CuoGaoFeng {
 
 // 表示一名学生：保存学号、姓名，以及 5 个时段所在的地点编号。
 class Student {
@@ -51,4 +50,3 @@ private:
     std::vector<Student> students_;
 };
 
-} // namespace CuoGaoFeng

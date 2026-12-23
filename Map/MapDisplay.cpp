@@ -11,7 +11,6 @@
 #include <iostream>
 #include <unordered_set>
 
-namespace CuoGaoFeng {
 
 // 读取地图文件：逐行读入 originalLines_，去掉行尾的 '\r'，
 // 并去掉文件开头可能存在的 UTF-8 BOM。
@@ -48,6 +47,12 @@ bool MapDisplay::load(const std::string& mapPath, std::string& error) {
 void MapDisplay::printFullMap() const {
     // 不传 roles，表示使用默认颜色原样输出。
     printLines(originalLines_);
+}
+
+void MapDisplay::printFullMapWithSidePanel(
+    const std::vector<std::string>& sidePanelLines) const {
+    // 公告栏从地图正文第一行的右侧开始显示。
+    printLines(originalLines_, nullptr, false, &sidePanelLines, 0);
 }
 
 void MapDisplay::printRouteMap(
@@ -121,10 +126,28 @@ void MapDisplay::printCongestionMap(
     printLines(result.lines, &result.roles, true);
 }
 
+void MapDisplay::writeColoredContent(
+    const std::string& line,
+    const std::vector<unsigned char>* colors) const {
+    if (!colors || colors->size() < line.size()) {
+        std::cout << line;
+        return;
+    }
+    // 连续同色字符一次输出，避免把中文说明拆成单个 UTF-8 字节。
+    for (std::size_t begin = 0; begin < line.size();) {
+        std::size_t end = begin + 1;
+        while (end < line.size() && (*colors)[end] == (*colors)[begin]) ++end;
+        Console::writeColored(line.substr(begin, end - begin), (*colors)[begin]);
+        begin = end;
+    }
+}
+
 void MapDisplay::printLines(
     const std::vector<std::string>& lines,
     const std::vector<std::vector<unsigned char>>* roles,
-    bool congestionMap) const {
+    bool congestionMap,
+    const std::vector<std::string>* sidePanelLines,
+    std::size_t sidePanelStart) const {
     // 计算地图的显示宽度，用于画上下边框。这里按终端列数算，
     // 不是按字节数算，所以中文占 2 列。
     int mapWidth = 0;
@@ -148,20 +171,25 @@ void MapDisplay::printLines(
     // 逐行输出；有颜色信息时按颜色分段输出。
     for (std::size_t row = 0; row < lines.size(); ++row) {
         const std::string& line = lines[row];
-        if (!roles || row >= roles->size()) {
-            std::cout << line << '\n';
+        const std::vector<unsigned char>* colors = nullptr;
+        if (roles && row < roles->size()) {
+            colors = &(*roles)[row];
+        }
+        const bool hasSidePanel =
+            sidePanelLines && row >= sidePanelStart &&
+            row - sidePanelStart < sidePanelLines->size();
+        if (!hasSidePanel) {
+            writeColoredContent(line, colors);
+            std::cout << '\n';
             continue;
         }
-        // 连续同色字符一次输出，避免把中文说明拆成单个 UTF-8 字节。
-        // colors 中每个元素对应 line 的一个字节；连续相同的颜色一次性输出。
-        const auto& colors = (*roles)[row];
-        for (std::size_t begin = 0; begin < line.size();) {
-            std::size_t end = begin + 1;
-            while (end < line.size() && colors[end] == colors[begin]) ++end;
-            Console::writeColored(line.substr(begin, end - begin), colors[begin]);
-            begin = end;
+        // 地图这一行补齐到地图宽度，再在右侧输出公告栏该行。
+        writeColoredContent(line, colors);
+        const int padding = mapWidth - Console::textWidth(line);
+        if (padding > 0) {
+            std::cout << std::string(static_cast<std::size_t>(padding), ' ');
         }
-        std::cout << '\n';
+        std::cout << "  " << (*sidePanelLines)[row - sidePanelStart] << '\n';
     }
     std::cout << std::string(static_cast<std::size_t>(mapWidth), '-') << '\n';
     if (congestionMap) {
@@ -412,4 +440,3 @@ MapDisplay::OverlayResult MapDisplay::overlay(
     return result;
 }
 
-} // namespace CuoGaoFeng

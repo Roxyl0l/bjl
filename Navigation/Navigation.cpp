@@ -8,8 +8,6 @@
 
 // 路线搜索模块的实现。
 // 核心思路：用 Dijkstra 算法在开放道路中寻找代价最低的路线。
-namespace CuoGaoFeng {
-namespace {
 
 // 两个 long long 组成一条边/一条路线的代价。
 // pair 的比较规则是先比较 first，再比较 second，因此可以实现“主要目标 + 次要目标”。
@@ -38,7 +36,7 @@ struct QueueCompare {
 // 根据选路目标获取对应的策略对象。
 // 返回基类引用，后面调用 cost()/better() 时会自动执行派生类的实现，
 // 这就是多态的体现。
-const RouteStrategy& strategyFor(RoutePreference preference) {
+static const RouteStrategy& strategyFor(RoutePreference preference) {
     static const FastestRouteStrategy fastest;
     static const ShortestRouteStrategy shortest;
     static const LeastCrowdedRouteStrategy leastCrowded;
@@ -52,13 +50,13 @@ const RouteStrategy& strategyFor(RoutePreference preference) {
 }
 
 // 判断两条路线是否完全相同。
-bool sameRoute(const RouteResult& left, const RouteResult& right) {
+static bool sameRoute(const RouteResult& left, const RouteResult& right) {
     return left.nodes == right.nodes && left.roads == right.roads;
 }
 
 // 判断候选路线是否已经出现在已选路线中。
-bool isSelected(const RouteResult& candidate,
-                const std::vector<RouteResult>& selected) {
+static bool isSelected(const RouteResult& candidate,
+                       const std::vector<RouteResult>& selected) {
     for (std::size_t i = 0; i < selected.size(); ++i) {
         if (sameRoute(candidate, selected[i])) {
             return true;
@@ -70,7 +68,7 @@ bool isSelected(const RouteResult& candidate,
 // 核心寻路函数：使用 Dijkstra 算法搜索一条路线。
 // map：路网；traffic：当前时间的人流快照；
 // strategy：选路目标；bannedRoads：本次搜索禁止使用的道路。
-RouteResult findRouteInternal(
+static RouteResult findRouteInternal(
     const CampusMap& map, const TrafficService& traffic,
     const std::string& startPlace, const std::string& destinationPlace,
     const TrafficSnapshot& snapshot, const RouteStrategy& strategy,
@@ -205,7 +203,7 @@ RouteResult findRouteInternal(
 }
 
 // 在候选路线中挑出当前策略下最好的一条，并排除已选路线。
-void considerCandidate(const RouteResult& candidate,
+static void considerCandidate(const RouteResult& candidate,
                        const std::vector<RouteResult>& selected,
                        const RouteStrategy& strategy,
                        RouteResult& best) {
@@ -221,7 +219,7 @@ void considerCandidate(const RouteResult& candidate,
 // 思路：轮流禁止已有路线中的某一段道路，再重新运行 Dijkstra。
 // 如果两条不同路线存在，它们必然至少有一段道路不同，
 // 因此通过禁止某段道路就能把它找出来。
-RouteResult findBestDistinctRoute(
+static RouteResult findBestDistinctRoute(
     const CampusMap& map, const TrafficService& traffic,
     const std::string& startPlace, const std::string& destinationPlace,
     const TrafficSnapshot& snapshot, const RouteStrategy& strategy,
@@ -263,7 +261,6 @@ RouteResult findBestDistinctRoute(
     return best;
 }
 
-} // namespace
 
 // ===== 三种选路策略的实现 =====
 const char* FastestRouteStrategy::name() const {
@@ -366,7 +363,7 @@ RouteResult NavigationService::findRoute(
                              snapshot, strategyFor(preference), BannedRoads());
 }
 
-// 计算三条不同路线并选出最终推荐方案。
+// 计算三条不同路线。
 RouteAdvice NavigationService::recommendRoutes(
     const std::string& startPlace, const std::string& destinationPlace,
     const TrafficSnapshot& snapshot) const {
@@ -391,19 +388,5 @@ RouteAdvice NavigationService::recommendRoutes(
         }
     }
 
-    // 从三条路线中挑出预计用时最短的一条作为最推荐方案。
-    for (std::size_t i = 0; i < advice.routes.size(); ++i) {
-        const RouteResult& route = advice.routes[i];
-        if (!route.reachable) {
-            continue;
-        }
-        if (advice.recommended < 0 ||
-            strategyFor(RoutePreference::Fastest)
-                .better(route, advice.routes[advice.recommended])) {
-            advice.recommended = static_cast<int>(i);
-        }
-    }
     return advice;
 }
-
-} // namespace CuoGaoFeng

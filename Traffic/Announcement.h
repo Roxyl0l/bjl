@@ -4,10 +4,10 @@
 
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
-namespace CuoGaoFeng {
 
 // 一条公告：编号、标题和正文。
 struct Announcement {
@@ -33,6 +33,8 @@ public:
 
     // 在控制台打印全部公告；没有公告时给出提示。
     void printAll() const;
+    // 返回最近 count 条公告，最新的排在最前面。
+    std::vector<Announcement> latest(std::size_t count) const;
     // 发布一条新公告，编号自动生成。
     // 参数 title/text：公告标题和正文；返回：true（当前实现总是成功）。
     bool add(const std::string& title, const std::string& text);
@@ -54,4 +56,3 @@ private:
     std::vector<Announcement> announcements_;
 };
 
-} // namespace CuoGaoFeng

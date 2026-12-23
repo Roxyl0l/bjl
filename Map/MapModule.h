@@ -7,7 +7,6 @@
 #include "CampusMap.h"
 #include "MapDisplay.h"
 
-namespace CuoGaoFeng {
 
 // 成员一维护路网和地图，其他模块从这里读取同一张图。
 class MapModule {
@@ -29,4 +28,3 @@ private:
     void changeRoad(const std::string& choice);
 };
 
-} // namespace CuoGaoFeng

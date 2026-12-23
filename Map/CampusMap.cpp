@@ -12,11 +12,9 @@
 #include <sstream>
 #include <unordered_set>
 
-namespace CuoGaoFeng {
-namespace {
 
 // 去掉字符串首尾的空白字符（空格、制表符、换行等）。
-std::string trim(std::string value) {
+static std::string trim(std::string value) {
     while (!value.empty() && std::isspace(static_cast<unsigned char>(value.back()))) {
         value.pop_back();
     }
@@ -30,7 +28,7 @@ std::string trim(std::string value) {
 
 // 按 delimiter 分割一行文本，并去掉每个字段首尾的空白。
 // 如果行尾就是分隔符，会补一个空字段（例如 "a,b," 末尾的空字段）。
-std::vector<std::string> split(const std::string& line, char delimiter) {
+static std::vector<std::string> split(const std::string& line, char delimiter) {
     std::vector<std::string> fields;
     std::string field;
     std::stringstream stream(line);
@@ -44,7 +42,7 @@ std::vector<std::string> split(const std::string& line, char delimiter) {
 }
 
 // 把整段文本解析成整数；文本必须全部是合法数字（不能有多余字符）。
-bool parseInt(const std::string& text, int& value) {
+static bool parseInt(const std::string& text, int& value) {
     try {
         std::size_t consumed = 0;
         value = std::stoi(text, &consumed);
@@ -55,13 +53,13 @@ bool parseInt(const std::string& text, int& value) {
 }
 
 // 把文本解析成布尔值：1、true、TRUE、yes、是、open 都算 true。
-bool parseBool(const std::string& text) {
+static bool parseBool(const std::string& text) {
     return text == "1" || text == "true" || text == "TRUE" ||
            text == "yes" || text == "是" || text == "open";
 }
 
 // 只把英文字母转成小写，用于编号的不区分大小写比较。
-std::string lowerAscii(std::string value) {
+static std::string lowerAscii(std::string value) {
     for (char& character : value) {
         character = static_cast<char>(
             std::tolower(static_cast<unsigned char>(character)));
@@ -69,7 +67,6 @@ std::string lowerAscii(std::string value) {
     return value;
 }
 
-} // namespace
 
 // 加载整个路网。
 // 主要步骤：
@@ -408,5 +405,3 @@ std::string CampusMap::describePlace(const std::string& id) const {
     }
     return place->id + "（" + place->name + "）";
 }
-
-} // namespace CuoGaoFeng

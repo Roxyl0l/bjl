@@ -6,7 +6,6 @@
 
 #include <string>
 
-namespace CuoGaoFeng {
 
 // 一条校园道路。id 是道路编号，from/to 是两端节点编号，
 // meters 是长度（米），open 表示道路是否开放，name 是道路名称。
@@ -39,4 +38,3 @@ private:
     std::string name_;
 };
 
-} // namespace CuoGaoFeng

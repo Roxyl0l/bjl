@@ -10,7 +10,6 @@
 #include <unordered_map>
 #include <vector>
 
-namespace CuoGaoFeng {
 
 // 负责保存原始地图文本，并把它按不同需求叠加后打印出来。
 class MapDisplay {
@@ -20,6 +19,9 @@ public:
 
     // 原样打印地图（不加任何路线和颜色）。
     void printFullMap() const;
+    // 打印完整地图，并从地图正文第一行开始在右侧附加多行文本块。
+    void printFullMapWithSidePanel(
+        const std::vector<std::string>& sidePanelLines) const;
     // 打印带多条路线颜色的地图。
     void printRouteMap(const CampusMap& map,
                        const std::vector<std::vector<std::string>>& routes,
@@ -42,7 +44,13 @@ private:
     // 打印若干行文字；roles 不为空时按颜色分段输出。
     void printLines(const std::vector<std::string>& lines,
                     const std::vector<std::vector<unsigned char>>* roles = nullptr,
-                    bool congestionMap = false) const;
+                    bool congestionMap = false,
+                    const std::vector<std::string>* sidePanelLines = nullptr,
+                    std::size_t sidePanelStart = 0) const;
+    // 输出一行带颜色内容，不在末尾换行。
+    void writeColoredContent(
+        const std::string& line,
+        const std::vector<unsigned char>* colors) const;
     // 在地图文本上叠加拥堵标记、路线颜色、方向箭头和起点/终点。
     OverlayResult overlay(
         const CampusMap& map,
@@ -52,4 +60,3 @@ private:
     static bool paintable(char value);
 };
 
-} // namespace CuoGaoFeng

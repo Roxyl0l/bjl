@@ -4,7 +4,6 @@
 #include <vector>
 
 // 账号模块：读取 users.csv，完成登录验证和学生注册。
-namespace CuoGaoFeng {
 
 // 用户角色。
 enum class UserRole {
@@ -47,4 +46,3 @@ private:
     std::vector<UserAccount> accounts_;   // 内存中的全部账号
 };
 
-} // namespace CuoGaoFeng

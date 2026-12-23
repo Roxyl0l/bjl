@@ -5,7 +5,6 @@
 
 #include <utility>
 
-namespace CuoGaoFeng {
 
 // 构造函数：id/from/to/name 用 std::move 转移所有权，
 // meters/open 是普通值，直接复制到成员变量。
@@ -30,4 +29,3 @@ void Road::setOpen(bool open) { open_ = open; }
 void Road::setMeters(int meters) { meters_ = meters; }
 void Road::setName(std::string name) { name_ = std::move(name); }
 
-} // namespace CuoGaoFeng

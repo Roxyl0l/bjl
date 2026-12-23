@@ -6,7 +6,6 @@
 
 #include <iostream>
 
-namespace CuoGaoFeng {
 
 // 加载路网和地图。两个都成功才算加载成功。
 // roadsPath_ 记住道路 CSV 的路径，之后增删改道路时用它保存。
@@ -124,4 +123,3 @@ void MapModule::changeRoad(const std::string& choice) {
     }
 }
 
-} // namespace CuoGaoFeng

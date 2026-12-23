@@ -8,7 +8,6 @@
 #include <iostream>
 #include <utility>
 
-namespace CuoGaoFeng {
 
 // 加载数据目录中的课表文件和公告文件。
 // 参数 directory：数据目录；error：失败时写入错误原因。
@@ -43,6 +42,11 @@ void TrafficModule::showTrafficForTime(const MapModule& campus) const {
 // 显示全部公告（直接复用公告管理器的打印功能）。
 void TrafficModule::showAnnouncements() const {
     announcements_.printAll();
+}
+
+std::vector<Announcement> TrafficModule::recentAnnouncements(
+    std::size_t count) const {
+    return announcements_.latest(count);
 }
 
 // 公告管理菜单：显示公告和操作选项，读取用户选择后交给 changeAnnouncement() 处理。
@@ -120,4 +124,3 @@ void TrafficModule::changeAnnouncement(const std::string& choice) {
     std::cout << success << '\n';
 }
 
-} // namespace CuoGaoFeng

@@ -5,7 +5,6 @@
 
 #include <string>
 
-namespace CuoGaoFeng {
 
 // 把完整内容写入数据文件，写入失败时返回错误信息。
 // 参数 path：目标文件路径；contents：要写入的完整文本；error：失败时写入错误原因。
@@ -13,4 +12,3 @@ namespace CuoGaoFeng {
 bool saveCsv(const std::string& path, const std::string& contents,
              std::string& error);
 
-} // namespace CuoGaoFeng

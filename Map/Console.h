@@ -5,8 +5,8 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
-namespace CuoGaoFeng {
 
 // 控制台相关功能的工具类。
 class Console {
@@ -29,6 +29,8 @@ public:
     static void writeColored(const std::string& value, unsigned char role);
     // 计算字符串在终端里占用的列数（中文等宽字符按 2 列算）。
     static int textWidth(const std::string& value);
+    // 按终端显示宽度把文本拆成多行，maxWidth 是每行允许的最大列数。
+    static std::vector<std::string> wrapText(const std::string& text,
+                                             int maxWidth);
 };
 
-} // namespace CuoGaoFeng

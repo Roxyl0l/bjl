@@ -8,7 +8,6 @@
 
 // 程序入口：创建地图、人流和界面对象，加载数据后启动主循环。
 int main(int argc, char* argv[]) {
-    using namespace CuoGaoFeng;
     // 切换控制台编码并开启彩色输出。
     Console::initialize();
 

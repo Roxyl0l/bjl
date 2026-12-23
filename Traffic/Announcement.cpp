@@ -11,15 +11,13 @@
 #include <sstream>
 #include <utility>
 
-namespace CuoGaoFeng {
 
 // 本文件内部使用的辅助函数。
-namespace {
 
 // 按分隔符把一行拆成多个字段。
 // 参数 line：待拆分的行；delimiter：分隔符（公告文件使用英文逗号 ','）。
 // 返回：字段列表。这里不会去掉字段首尾空白，也不会补行尾空字段。
-std::vector<std::string> split(const std::string& line, char delimiter) {
+static std::vector<std::string> split(const std::string& line, char delimiter) {
     std::vector<std::string> fields;
     std::stringstream stream(line);
     std::string field;
@@ -29,7 +27,6 @@ std::vector<std::string> split(const std::string& line, char delimiter) {
     return fields;
 }
 
-} // namespace
 
 // 从公告 CSV 文件加载全部公告。
 // 参数 path：公告文件路径；error：失败时写入错误原因。
@@ -105,6 +102,15 @@ void AnnouncementManager::printAll() const {
     std::cout << "==============================================\n";
 }
 
+std::vector<Announcement> AnnouncementManager::latest(std::size_t count) const {
+    std::vector<Announcement> result;
+    // 公告按加入顺序保存在 vector 末尾，所以从后往前取就是最新公告。
+    for (std::size_t i = 0; i < announcements_.size() && i < count; ++i) {
+        result.push_back(announcements_[announcements_.size() - 1 - i]);
+    }
+    return result;
+}
+
 // 发布一条新公告，自动生成新编号。
 // 参数 title/text：公告标题和正文；返回：true（当前实现总是成功）。
 // 编号规则：从 1 开始，取现有数字编号的最大值加 1；不是数字的编号会被忽略。
@@ -167,5 +173,3 @@ bool AnnouncementManager::remove(const std::string& id) {
 void AnnouncementManager::setPath(std::string path) {
     path_ = std::move(path);
 }
-
-} // namespace CuoGaoFeng

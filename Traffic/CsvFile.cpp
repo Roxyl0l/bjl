@@ -5,7 +5,6 @@
 
 #include <fstream>
 
-namespace CuoGaoFeng {
 
 // 把完整内容写入数据文件。
 // 参数 path：目标文件路径；contents：要写入的完整文本；error：失败时写入错误原因。
@@ -36,4 +35,3 @@ bool saveCsv(const std::string& path, const std::string& contents,
     return true;
 }
 
-} // namespace CuoGaoFeng

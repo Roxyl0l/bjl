@@ -4,10 +4,10 @@
 
 #pragma once
 
+#include <cstddef>
 #include "Announcement.h"
 #include "Traffic.h"
 
-namespace CuoGaoFeng {
 
 // 前置声明地图模块，避免头文件相互包含；下面只使用它的引用。
 class MapModule;
@@ -27,6 +27,8 @@ public:
     void showTrafficForTime(const MapModule& campus) const;
     // 打印全部公告。
     void showAnnouncements() const;
+    // 返回最近 count 条公告，最新的排在前面。
+    std::vector<Announcement> recentAnnouncements(std::size_t count) const;
     // 进入公告管理菜单，可发布、修改或删除公告。
     void manageAnnouncements();
 
@@ -41,4 +43,3 @@ private:
     void changeAnnouncement(const std::string& choice);
 };
 
-} // namespace CuoGaoFeng

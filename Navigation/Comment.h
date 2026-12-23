@@ -4,7 +4,6 @@
 #include <vector>
 
 // 评论模块：保存和显示校园评论。
-namespace CuoGaoFeng {
 
 // 一条评论。
 struct Comment {
@@ -32,4 +31,3 @@ private:
     std::vector<Comment> comments_;      // 内存中的评论列表
 };
 
-} // namespace CuoGaoFeng

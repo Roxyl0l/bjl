@@ -9,13 +9,11 @@
 #include <cstdlib>
 #include <iostream>
 
-namespace CuoGaoFeng {
-namespace {
 
 // 判断一个 Unicode 码点是否属于“宽字符”（在终端中占 2 列）。
 // 这里列出常见的中文、日文、韩文、全角符号等区间，
 // 例如 0x4E00~0x9FFF 是常用汉字区。
-bool isWideCodePoint(unsigned int codePoint) {
+static bool isWideCodePoint(unsigned int codePoint) {
     return (codePoint >= 0x1100 && codePoint <= 0x115F) ||
            (codePoint >= 0x2E80 && codePoint <= 0x303E) ||
            (codePoint >= 0x3041 && codePoint <= 0x33FF) ||
@@ -30,7 +28,6 @@ bool isWideCodePoint(unsigned int codePoint) {
            (codePoint >= 0xFFE0 && codePoint <= 0xFFE6);
 }
 
-} // namespace
 
 void Console::initialize() {
     // 切换控制台编码，避免中文在 Windows 控制台中显示为乱码。
@@ -145,4 +142,63 @@ int Console::textWidth(const std::string& text) {
     return width;
 }
 
-} // namespace CuoGaoFeng
+std::vector<std::string> Console::wrapText(const std::string& text,
+                                           int maxWidth) {
+    std::vector<std::string> lines;
+    if (maxWidth <= 0) {
+        lines.push_back(text);
+        return lines;
+    }
+    std::string current;
+    int currentWidth = 0;
+    for (std::size_t i = 0; i < text.size();) {
+        const unsigned char first = static_cast<unsigned char>(text[i]);
+        int byteCount = 1;
+        unsigned int codePoint = first;
+        if (first < 0x80) {
+            byteCount = 1;
+        } else if ((first & 0xE0) == 0xC0) {
+            byteCount = 2;
+            codePoint = first & 0x1F;
+        } else if ((first & 0xF0) == 0xE0) {
+            byteCount = 3;
+            codePoint = first & 0x0F;
+        } else if ((first & 0xF8) == 0xF0) {
+            byteCount = 4;
+            codePoint = first & 0x07;
+        } else {
+            // 非法 UTF-8 首字节按 1 列处理，避免陷入死循环。
+            if (!current.empty() && currentWidth + 1 > maxWidth) {
+                lines.push_back(current);
+                current.clear();
+                currentWidth = 0;
+            }
+            current.push_back(text[i]);
+            ++currentWidth;
+            ++i;
+            continue;
+        }
+        if (i + static_cast<std::size_t>(byteCount) > text.size()) {
+            break;
+        }
+        for (int k = 1; k < byteCount; ++k) {
+            codePoint = (codePoint << 6) |
+                        (static_cast<unsigned char>(
+                             text[i + static_cast<std::size_t>(k)]) &
+                         0x3F);
+        }
+        const int charWidth = isWideCodePoint(codePoint) ? 2 : 1;
+        if (currentWidth + charWidth > maxWidth && !current.empty()) {
+            lines.push_back(current);
+            current.clear();
+            currentWidth = 0;
+        }
+        current.append(text, i, static_cast<std::size_t>(byteCount));
+        currentWidth += charWidth;
+        i += static_cast<std::size_t>(byteCount);
+    }
+    if (!current.empty() || lines.empty()) {
+        lines.push_back(current);
+    }
+    return lines;
+}

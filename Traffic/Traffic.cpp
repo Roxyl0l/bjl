@@ -8,12 +8,10 @@
 #include <iomanip>
 #include <sstream>
 
-namespace CuoGaoFeng {
-namespace {
 
 // 去掉字符串首尾的空白字符（空格、制表符、换行等）。
 // 参数 value：待处理的字符串（按值传入）；返回：去掉首尾空白后的字符串。
-std::string trim(std::string value) {
+static std::string trim(std::string value) {
     while (!value.empty() && std::isspace(static_cast<unsigned char>(value.back()))) {
         value.pop_back();
     }
@@ -25,7 +23,6 @@ std::string trim(std::string value) {
     return value.substr(start);
 }
 
-} // namespace
 
 // 加载课表文件。
 // 参数 path：课表 CSV 路径；error：失败时写入错误原因；返回：true 表示加载成功。
@@ -229,5 +226,3 @@ std::unordered_map<std::string, int> TrafficService::levelCodes(
     }
     return result;
 }
-
-} // namespace CuoGaoFeng

@@ -5,12 +5,10 @@
 #include <utility>
 
 // 账号管理模块的实现。
-namespace CuoGaoFeng {
-namespace {
 
 // 按一个分隔符把一行文本拆成多个字段。
 // 例如 "admin,admin123,admin" 会拆成三个字符串。
-std::vector<std::string> split(const std::string& line, char delimiter) {
+static std::vector<std::string> split(const std::string& line, char delimiter) {
     std::vector<std::string> fields;
     std::stringstream stream(line);
     std::string field;
@@ -21,11 +19,10 @@ std::vector<std::string> split(const std::string& line, char delimiter) {
 }
 
 // 把文件里的 role 字符串转换成枚举值。
-UserRole parseRole(const std::string& role) {
+static UserRole parseRole(const std::string& role) {
     return role == "admin" ? UserRole::Admin : UserRole::Student;
 }
 
-} // namespace
 
 bool AuthManager::load(const std::string& path, std::string& error) {
     // 记录文件路径，并清空上一次加载的账号。
@@ -110,5 +107,3 @@ bool AuthManager::registerStudent(const std::string& username,
     accounts_.push_back({username, password, UserRole::Student});
     return save(error);
 }
-
-} // namespace CuoGaoFeng
