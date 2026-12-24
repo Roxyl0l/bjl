@@ -30,6 +30,8 @@ public:
     void printCongestionMap(
         const CampusMap& map,
         const std::unordered_map<std::string, int>& levelMap) const;
+    // 打印管理端道路地图：编号路口用黄色数字，开放道路绿色、关闭道路红色。
+    void printRoadManagementMap(const CampusMap& map) const;
 
 private:
     // 叠加结果：lines 是叠加后的每一行文字，
@@ -59,4 +61,3 @@ private:
     // 判断某个字符是否属于可以改写的道路字符。
     static bool paintable(char value);
 };
-

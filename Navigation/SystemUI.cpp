@@ -419,8 +419,7 @@ void SystemUI::navigate() {
         if (pick.empty() || pick == "0") {
             return;
         }
-        if (pick != "1" && pick != "2" &&
-            pick != "3") {
+        if (pick != "1" && pick != "2" && pick != "3") {
             std::cout << "请输入 1、2 或 3。\n";
             continue;
         }
@@ -544,7 +543,8 @@ void SystemUI::printRouteDetail(const RouteAdvice& advice,
 
 void SystemUI::printRouteOptions(const RouteAdvice& advice) const {
     std::cout << "\n==================== 路线方案 ====================\n";
-    std::cout << "说明：三条路线已去重，后两条在避开与前序路线完全相同的路径后，按各自目标选择。\n";
+    std::cout << "说明：三条路线已去重，依次按时间最短、道路长度最短、最不拥挤选择。\n";
+    std::cout << "通行速度：畅通 1.25 米/秒，一般 1.00 米/秒，拥挤 0.50 米/秒。\n";
     for (std::size_t i = 0; i < advice.routes.size(); ++i) {
         printRouteDetail(advice, i);
     }

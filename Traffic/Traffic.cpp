@@ -221,6 +221,14 @@ CongestionLevel TrafficService::levelAt(
     return it == snapshot.levels.end() ? CongestionLevel::Clear : it->second;
 }
 
+// 查询一条道路的拥堵等级：两端路口中较高的等级代表整段道路的状态。
+CongestionLevel TrafficService::roadLevel(
+    const TrafficSnapshot& snapshot, const Road& road) const {
+    const CongestionLevel fromLevel = levelAt(snapshot, road.from());
+    const CongestionLevel toLevel = levelAt(snapshot, road.to());
+    return levelCode(fromLevel) >= levelCode(toLevel) ? fromLevel : toLevel;
+}
+
 // 把快照中所有路口的拥堵等级转成整数编码。
 // 参数 snapshot：人流快照；返回：“路口节点编号 -> 等级整数”的映射，供地图绘制使用。
 std::unordered_map<std::string, int> TrafficService::levelCodes(

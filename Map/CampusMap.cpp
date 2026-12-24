@@ -81,12 +81,15 @@ bool CampusMap::load(const std::string& dataDir, std::string& error) {
     nodeOrder_.clear();
     placeOrder_.clear();
     roadOrder_.clear();
+    roadIdLookup_.clear();
+    roadLabels_.clear();
 
     const std::string nodesPath = dataDir + "/nodes.txt";
     const std::string placesPath = dataDir + "/places.txt";
     const std::string roadsPath = dataDir + "/roads.txt";
 
-    // 第一步：读取节点文件（id,row,col），忽略第一行表头。
+    // 第一步：读取节点文件（id,row,col,number），忽略第一行表头。
+    // number 为空或 0 表示该节点不是带编号的路口。
     std::ifstream nodesFile(nodesPath);
     if (!nodesFile) {
         error = "无法打开节点文件：" + nodesPath;
@@ -94,6 +97,7 @@ bool CampusMap::load(const std::string& dataDir, std::string& error) {
     }
     std::string line;
     std::getline(nodesFile, line);
+    std::unordered_set<int> junctionNumbers;
     while (std::getline(nodesFile, line)) {
         if (trim(line).empty()) {
             continue;
@@ -109,7 +113,22 @@ bool CampusMap::load(const std::string& dataDir, std::string& error) {
             error = "节点坐标不是整数：" + line;
             return false;
         }
-        Node node{fields[0], row, col};
+        int number = 0;
+        if (fields.size() >= 4 && !fields[3].empty()) {
+            if (!parseInt(fields[3], number) || number < 0) {
+                error = "路口编号必须是非负整数：" + line;
+                return false;
+            }
+        }
+        if (number > 0 && !junctionNumbers.insert(number).second) {
+            error = "路口编号重复：" + std::to_string(number);
+            return false;
+        }
+        if (nodes_.find(fields[0]) != nodes_.end()) {
+            error = "节点编号重复：" + fields[0];
+            return false;
+        }
+        Node node{fields[0], row, col, number};
         nodeOrder_.push_back(node.id);
         nodes_.emplace(node.id, std::move(node));
     }
@@ -182,6 +201,11 @@ bool CampusMap::load(const std::string& dataDir, std::string& error) {
         roads_.emplace(road.id(), std::move(road));
     }
 
+    // 道路编号来自“路口号-方向”，同一条路从两端看有两个合法编号。
+    if (!rebuildRoadAliases(error)) {
+        return false;
+    }
+
     // 第四步：建立邻接表。每条路在两个方向各加一条记录。
     for (const std::string& roadId : roadOrder_) {
         const Road& road = roads_.at(roadId);
@@ -219,24 +243,114 @@ const Place* CampusMap::findPlace(const std::string& id) const {
     return it == places_.end() ? nullptr : &it->second;
 }
 
-// 按编号查道路，找不到返回 nullptr。
+// 主编号和对端编号都指向同一条道路，内部仍只保存一个 Road 对象。
 const Road* CampusMap::findRoad(const std::string& id) const {
-    const auto it = roads_.find(id);
+    const auto alias = roadIdLookup_.find(id);
+    if (alias == roadIdLookup_.end()) {
+        return nullptr;
+    }
+    const auto it = roads_.find(alias->second);
     return it == roads_.end() ? nullptr : &it->second;
 }
 
-// 在 first 的邻接表中查找与 second 相连的记录，再返回对应道路。
-const Road* CampusMap::findRoadBetween(const std::string& first,
-                                       const std::string& second) const {
-    const auto it = adjacency_.find(first);
-    if (it != adjacency_.end()) {
-        for (const Neighbor& neighbor : it->second) {
-            if (neighbor.nodeId == second) {
-                return findRoad(neighbor.roadId);
-            }
-        }
+// 返回主编号本身；不是任何道路的合法编号时原样返回，方便调用方报错。
+std::string CampusMap::resolveRoadId(const std::string& typed) const {
+    const auto it = roadIdLookup_.find(typed);
+    return it == roadIdLookup_.end() ? typed : it->second;
+}
+
+// 按“起点路口号-方向”生成编号，方向数字：1 上、2 下、3 左、4 右。
+static std::string directionalRoadId(const Node& origin,
+                                     const Node& target,
+                                     std::string& error) {
+    if (origin.number <= 0) {
+        error = "起点节点没有路口编号";
+        return "";
     }
-    return nullptr;
+    int direction = 0;
+    if (target.col == origin.col && target.row < origin.row) {
+        direction = 1;
+    } else if (target.col == origin.col && target.row > origin.row) {
+        direction = 2;
+    } else if (target.row == origin.row && target.col < origin.col) {
+        direction = 3;
+    } else if (target.row == origin.row && target.col > origin.col) {
+        direction = 4;
+    } else {
+        error = "道路必须沿水平或垂直方向连接两个不同位置的路口";
+        return "";
+    }
+    return std::to_string(origin.number) + "-" + std::to_string(direction);
+}
+
+// 两端都编号时选路口号较小的一端作为主编号，另一端作为别名。
+std::string CampusMap::generateRoadId(const std::string& from,
+                                      const std::string& to,
+                                      std::string& error) const {
+    const Node* fromNode = findNode(from);
+    const Node* toNode = findNode(to);
+    if (!fromNode || !toNode) {
+        error = "道路两端节点必须已经存在";
+        return "";
+    }
+    if (fromNode == toNode) {
+        error = "道路两端不能是同一个节点";
+        return "";
+    }
+    if (fromNode->number <= 0 && toNode->number <= 0) {
+        error = "道路两端都是未编号的入口节点，无法生成道路编号";
+        return "";
+    }
+    const Node* origin = fromNode;
+    const Node* target = toNode;
+    if (fromNode->number <= 0) {
+        origin = toNode;
+        target = fromNode;
+    } else if (toNode->number > 0 && toNode->number < fromNode->number) {
+        origin = toNode;
+        target = fromNode;
+    }
+    return directionalRoadId(*origin, *target, error);
+}
+
+// 加载道路后重建编号索引，并确认每条道路的主编号都由其两端自动生成。
+bool CampusMap::rebuildRoadAliases(std::string& error) {
+    roadIdLookup_.clear();
+    roadLabels_.clear();
+    for (const std::string& id : roadOrder_) {
+        const Road& road = roads_.at(id);
+        const std::string expected =
+            generateRoadId(road.from(), road.to(), error);
+        if (expected.empty()) {
+            return false;
+        }
+        if (road.id() != expected) {
+            error = "道路 " + road.id() + " 的编号不符合规则，应为 " + expected;
+            return false;
+        }
+        std::vector<std::string> labels;
+        labels.push_back(road.id());
+        const Node* fromNode = findNode(road.from());
+        const Node* toNode = findNode(road.to());
+        if (fromNode->number > 0 && toNode->number > 0) {
+            const Node* other = fromNode->number > toNode->number ? fromNode : toNode;
+            const Node* origin = other == fromNode ? toNode : fromNode;
+            const std::string alias = directionalRoadId(*other, *origin, error);
+            if (alias.empty()) {
+                return false;
+            }
+            labels.push_back(alias);
+        }
+        for (const std::string& label : labels) {
+            if (roadIdLookup_.find(label) != roadIdLookup_.end()) {
+                error = "道路编号重复：" + label;
+                return false;
+            }
+            roadIdLookup_[label] = road.id();
+        }
+        roadLabels_[road.id()] = labels;
+    }
+    return true;
 }
 
 // 返回某节点的全部邻接项；节点不在邻接表中时返回空列表。
@@ -278,9 +392,9 @@ std::vector<const Node*> CampusMap::allNodes() const {
     return result;
 }
 
-// 修改道路的开放状态，同时保留道路对象本身。
+// 修改道路的开放状态，同时保留道路对象本身；传入任意一端编号都可以。
 bool CampusMap::setRoadOpen(const std::string& roadId, bool open) {
-    auto it = roads_.find(roadId);
+    auto it = roads_.find(resolveRoadId(roadId));
     if (it == roads_.end()) {
         return false;
     }
@@ -288,25 +402,49 @@ bool CampusMap::setRoadOpen(const std::string& roadId, bool open) {
     return true;
 }
 
-// 新增道路。需要检查：编号不为空且不重复、两端节点存在、长度为正。
-// 成功后同时把这条道路加入两个方向的邻接表。
+// 新增道路：编号必须是根据两端节点生成的规范主编号，不能与已有主编号或别名重复。
+// 成功后同时把这条道路加入两个方向的邻接表，并登记它的对端编号。
 bool CampusMap::addRoad(const Road& road, std::string& error) {
-    if (road.id().empty() || findRoad(road.id())) {
-        error = "道路编号为空或已经存在";
+    const std::string expected =
+        generateRoadId(road.from(), road.to(), error);
+    if (expected.empty()) {
         return false;
     }
-    if (!findNode(road.from()) || !findNode(road.to())) {
-        error = "道路两端节点必须已经存在";
+    if (road.id() != expected) {
+        error = "道路编号必须由两端节点自动生成，应为 " + expected;
         return false;
     }
     if (road.meters() <= 0) {
         error = "道路长度必须是正整数";
         return false;
     }
+    const Node* fromNode = findNode(road.from());
+    const Node* toNode = findNode(road.to());
+    std::vector<std::string> labels;
+    labels.push_back(expected);
+    if (fromNode->number > 0 && toNode->number > 0) {
+        const Node* other = fromNode->number > toNode->number ? fromNode : toNode;
+        const Node* origin = other == fromNode ? toNode : fromNode;
+        const std::string alias = directionalRoadId(*other, *origin, error);
+        if (alias.empty()) {
+            return false;
+        }
+        labels.push_back(alias);
+    }
+    for (const std::string& label : labels) {
+        if (roadIdLookup_.find(label) != roadIdLookup_.end()) {
+            error = "道路编号 " + label + " 已被现有道路使用";
+            return false;
+        }
+    }
     roads_.emplace(road.id(), road);
     roadOrder_.push_back(road.id());
     adjacency_[road.from()].push_back({road.to(), road.id(), road.meters()});
     adjacency_[road.to()].push_back({road.from(), road.id(), road.meters()});
+    for (const std::string& label : labels) {
+        roadIdLookup_[label] = road.id();
+    }
+    roadLabels_[road.id()] = labels;
     return true;
 }
 
@@ -314,8 +452,9 @@ bool CampusMap::addRoad(const Road& road, std::string& error) {
 // 长度变化后，要把邻接表中所有引用这条道路的记录一并更新。
 bool CampusMap::modifyRoad(const std::string& roadId, int meters,
                            const std::string& name, std::string& error) {
+    const std::string canonical = resolveRoadId(roadId);
     Road* road = nullptr;
-    auto it = roads_.find(roadId);
+    auto it = roads_.find(canonical);
     if (it != roads_.end()) {
         road = &it->second;
     }
@@ -332,7 +471,7 @@ bool CampusMap::modifyRoad(const std::string& roadId, int meters,
     // 遍历每个节点的邻接表，更新道路长度。
     for (auto& pair : adjacency_) {
         for (Neighbor& neighbor : pair.second) {
-            if (neighbor.roadId == roadId) {
+            if (neighbor.roadId == canonical) {
                 neighbor.meters = meters;
             }
         }
@@ -342,21 +481,29 @@ bool CampusMap::modifyRoad(const std::string& roadId, int meters,
 
 // 删除道路：从 roads_ 和 roadOrder_ 中移除，并清理邻接表中的相关记录。
 bool CampusMap::removeRoad(const std::string& roadId, std::string& error) {
-    if (roads_.find(roadId) == roads_.end()) {
+    const std::string canonical = resolveRoadId(roadId);
+    if (roads_.find(canonical) == roads_.end()) {
         error = "道路不存在";
         return false;
     }
-    roads_.erase(roadId);
+    const auto labelIt = roadLabels_.find(canonical);
+    if (labelIt != roadLabels_.end()) {
+        for (const std::string& label : labelIt->second) {
+            roadIdLookup_.erase(label);
+        }
+        roadLabels_.erase(labelIt);
+    }
+    roads_.erase(canonical);
     roadOrder_.erase(
-        std::remove(roadOrder_.begin(), roadOrder_.end(), roadId),
+        std::remove(roadOrder_.begin(), roadOrder_.end(), canonical),
         roadOrder_.end());
     // 用 remove_if 把指向这条道路的邻接项移到末尾，再统一删除。
     for (auto& pair : adjacency_) {
         auto& neighbors = pair.second;
         neighbors.erase(
             std::remove_if(neighbors.begin(), neighbors.end(),
-                           [&roadId](const Neighbor& neighbor) {
-                               return neighbor.roadId == roadId;
+                           [&canonical](const Neighbor& neighbor) {
+                               return neighbor.roadId == canonical;
                            }),
             neighbors.end());
     }
@@ -395,13 +542,4 @@ std::string CampusMap::resolvePlaceId(const std::string& typed) const {
         }
     }
     return typed;
-}
-
-// 返回“编号（名称）”形式的地点描述；找不到该地点时直接返回原 id。
-std::string CampusMap::describePlace(const std::string& id) const {
-    const Place* place = findPlace(id);
-    if (!place) {
-        return id;
-    }
-    return place->id + "（" + place->name + "）";
 }

@@ -18,10 +18,6 @@ public:
     Student(std::string id, std::string name,
             std::array<std::string, 5> locations);
 
-    // 返回学号。
-    const std::string& id() const;
-    // 返回姓名。
-    const std::string& name() const;
     // 返回指定时段（0 对应 T1，4 对应 T5）的地点编号；下标越界时返回空字符串。
     const std::string& locationAt(int slot) const;
 
@@ -49,4 +45,3 @@ private:
     // 保存从课表文件读到的全部学生。
     std::vector<Student> students_;
 };
-

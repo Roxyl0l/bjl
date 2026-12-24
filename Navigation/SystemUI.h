@@ -45,4 +45,3 @@ private:
     // 输出其中一条路线的详细信息。
     void printRouteDetail(const RouteAdvice& advice, std::size_t index) const;
 };
-

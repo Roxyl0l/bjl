@@ -54,12 +54,6 @@ Student::Student(std::string id, std::string name,
       name_(std::move(name)),
       locations_(std::move(locations)) {}
 
-// 返回学号。
-const std::string& Student::id() const { return id_; }
-
-// 返回姓名。
-const std::string& Student::name() const { return name_; }
-
 // 返回指定时段的地点编号；slot 必须是 0~4，越界时返回空字符串而不是报错。
 const std::string& Student::locationAt(int slot) const {
     // 用一个静态空字符串作为越界时的返回值，保证返回的引用始终有效。

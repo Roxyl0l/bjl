@@ -46,9 +46,6 @@ public:
     // 返回：true 表示找到并删除成功；false 表示没有这个编号。
     bool remove(const std::string& id);
 
-    // 设置公告文件的保存路径。
-    void setPath(std::string path);
-
 private:
     // 公告文件路径，load() 时会记住它，save() 时写回这个文件。
     std::string path_;

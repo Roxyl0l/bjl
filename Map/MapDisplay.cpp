@@ -33,6 +33,7 @@ const RouteLegendItem kRouteLegend[] = {
 };
 
 const std::size_t kRouteLegendColumn = 73;
+const std::size_t kMaxRoutes = 3;
 
 // 给一组地图行补上右侧路线图例；roles 用于保留各项的显示颜色。
 void appendRouteLegend(std::vector<std::string>& lines,
@@ -187,6 +188,139 @@ void MapDisplay::printCongestionMap(
     printLines(result.lines, &result.roles, true);
 }
 
+void MapDisplay::printRoadManagementMap(const CampusMap& map) const {
+    // 管理端地图直接在原地图上着色和写编号，不插入字符、不移动原有列：
+    // 一位数只覆盖原来的 '+'；两位数占用 '+' 和左或右相邻的一格。
+    // 路口位于行尾时，第二位数字追加到行尾空位，地图总宽度保持不变。
+    std::vector<std::string> lines = mapLines_;
+    std::vector<std::vector<unsigned char>> roles = defaultRoles(lines);
+
+    // 先决定每个两位数编号向哪边展开。优先借用空格；两侧都是道路
+    // 字符时向较长的一侧展开，让较短的路段仍留有可见的彩色字符。
+    // -1 表示占用左边的相邻格，1 表示占用右边的相邻格。
+    std::unordered_map<int, int> labelDirection;
+    for (const Node* node : map.allNodes()) {
+        if (!node || node->number < 10) continue;
+        const int row = node->row - 1;
+        const int col = node->col - 1;
+        if (row < 0 || row >= static_cast<int>(lines.size()) ||
+            col < 0 || col >= static_cast<int>(lines[row].size())) {
+            continue;
+        }
+        const std::string& line = lines[row];
+        const char left = col > 0 ? line[col - 1] : ' ';
+        // 行尾省略的空格也视为留白；右侧展宽只追加在行尾，不会移动已有字符。
+        const char right = col + 1 < static_cast<int>(line.size())
+                               ? line[col + 1] : ' ';
+        const bool leftFree = left == ' ';
+        const bool rightFree = right == ' ';
+        int direction = 1;
+        if (!rightFree && col > 0) {
+            if (leftFree) {
+                direction = -1;
+            } else {
+                int leftRun = 0;
+                for (int x = col - 1; x >= 0 && line[x] == '-'; --x) {
+                    ++leftRun;
+                }
+                int rightRun = 0;
+                for (int x = col + 1;
+                     x < static_cast<int>(line.size()) && line[x] == '-'; ++x) {
+                    ++rightRun;
+                }
+                direction = leftRun > rightRun ? -1 : 1;
+            }
+        }
+        labelDirection[node->number] = direction;
+    }
+
+    // 建筑物入口的端点保持原样；其余道路字符按照道路是否开放着色。
+    std::unordered_set<std::string> entrances;
+    for (const Place* place : map.allPlaces()) {
+        entrances.insert(place->entryNodes.begin(), place->entryNodes.end());
+    }
+    for (const Road* road : map.allRoads()) {
+        const Node* a = map.findNode(road->from());
+        const Node* b = map.findNode(road->to());
+        if (!a || !b || (a->row != b->row && a->col != b->col)) continue;
+        const unsigned char color =
+            road->isOpen() ? Console::Green : Console::Red;
+        const int dr = (b->row > a->row) - (b->row < a->row);
+        const int dc = (b->col > a->col) - (b->col < a->col);
+        const int length =
+            std::abs(b->row - a->row) + std::abs(b->col - a->col);
+        for (int i = 0; i <= length; ++i) {
+            const bool endpoint = i == 0 || i == length;
+            const Node* at = i == 0 ? a : b;
+            if (endpoint && entrances.count(at->id)) continue;
+            // 编号路口本身稍后会被黄色编号覆盖，这里跳过它的 '+'。
+            if (endpoint && at->number > 0) continue;
+            const int y = a->row - 1 + dr * i;
+            const int x = a->col - 1 + dc * i;
+            if (y < 0 || y >= static_cast<int>(lines.size()) ||
+                x < 0 || x >= static_cast<int>(lines[y].size())) {
+                continue;
+            }
+            if (!paintable(lines[y][x])) continue;
+            // 多个入口端点共用的位置，只要有一条相邻道路关闭就显示红色。
+            if (endpoint && roles[y][x] == Console::Red) continue;
+            roles[y][x] = color;
+        }
+    }
+
+    // 用黄色编号覆盖对应路口；两位数的另一格可能借用了道路字符。
+    for (const Node* node : map.allNodes()) {
+        if (!node || node->number <= 0) continue;
+        const int row = node->row - 1;
+        const int col = node->col - 1;
+        if (row < 0 || row >= static_cast<int>(lines.size()) ||
+            col < 0 || col >= static_cast<int>(lines[row].size())) {
+            continue;
+        }
+        const std::string label = std::to_string(node->number);
+        int start = col;
+        if (label.size() > 1) {
+            const auto found = labelDirection.find(node->number);
+            if (found != labelDirection.end() && found->second < 0) {
+                start = col - 1;
+            }
+        }
+        if (start < 0) start = col;
+        const std::size_t width =
+            static_cast<std::size_t>(start) + label.size();
+        if (lines[row].size() < width) {
+            lines[row].resize(width, ' ');
+            roles[row].resize(width, Console::Default);
+        }
+        for (std::size_t i = 0; i < label.size(); ++i) {
+            lines[row][static_cast<std::size_t>(start) + i] = label[i];
+            roles[row][static_cast<std::size_t>(start) + i] = Console::Yellow;
+        }
+    }
+
+    printLines(lines, &roles);
+
+    // 两个编号路口上下或左右紧邻时，两个 '+' 都变成了编号，
+    // 中间没有可染色的路面字符。下面用文字补充这些路段的状态。
+    std::cout << "相邻路口直连路段：\n";
+    for (const Road* road : map.allRoads()) {
+        const Node* a = map.findNode(road->from());
+        const Node* b = map.findNode(road->to());
+        if (!a || !b || a->number <= 0 || b->number <= 0) continue;
+        if (std::abs(a->row - b->row) + std::abs(a->col - b->col) != 1) {
+            continue;
+        }
+        const unsigned char color =
+            road->isOpen() ? Console::Green : Console::Red;
+        const std::string text =
+            "  " + std::to_string(a->number) + " <-> " +
+            std::to_string(b->number) + "（" + road->id() + " " +
+            road->name() + "）：" + (road->isOpen() ? "开放" : "关闭");
+        Console::writeColored(text, color);
+        std::cout << '\n';
+    }
+}
+
 void MapDisplay::writeColoredContent(
     const std::string& line,
     const std::vector<unsigned char>* colors) const {
@@ -260,6 +394,7 @@ void MapDisplay::printLines(
         Console::writeColored("    绿色 畅通", Console::Green);
         Console::writeColored("    灰色 x 关闭", Console::Gray);
         std::cout << '\n';
+        std::cout << "道路速度：畅通 1.25 米/秒  一般 1.00 米/秒  拥挤 0.50 米/秒\n";
     }
 }
 
@@ -327,7 +462,7 @@ MapDisplay::OverlayResult MapDisplay::overlay(
     // 最多处理 3 条路线，每条路线用一个二进制位（1、2、4）记录占用。
     // 一条路线由若干节点组成，节点之间用直线连接，逐格标记道路字符。
     for (std::size_t idx = 0;
-         idx < routes.size() && idx < 3; ++idx) {
+         idx < routes.size() && idx < kMaxRoutes; ++idx) {
         const std::vector<std::string>& nodes = routes[idx];
         const unsigned char bit =
             static_cast<unsigned char>(1u << idx);
@@ -436,9 +571,9 @@ MapDisplay::OverlayResult MapDisplay::overlay(
             // 判断 mask 中是否只有一个二进制位被置位。
             const bool single = (mask & (mask - 1)) == 0;
             if (!single) {
-                std::size_t ids[3] = {0, 0, 0};
+                std::size_t ids[kMaxRoutes] = {0, 0};
                 std::size_t count = 0;
-                for (std::size_t idx = 0; idx < 3;
+                for (std::size_t idx = 0; idx < kMaxRoutes;
                      ++idx) {
                     if (mask & static_cast<unsigned char>(1u << idx)) {
                         ids[count++] = idx;
@@ -451,7 +586,7 @@ MapDisplay::OverlayResult MapDisplay::overlay(
                 result.roles[row][col] = routeRole(ids[pick]);
                 continue;
             }
-            for (std::size_t idx = 0; idx < 3; ++idx) {
+            for (std::size_t idx = 0; idx < kMaxRoutes; ++idx) {
                 if (mask & static_cast<unsigned char>(1u << idx)) {
                     result.roles[row][col] = routeRole(idx);
                     break;
@@ -474,7 +609,7 @@ MapDisplay::OverlayResult MapDisplay::overlay(
 
     // 标出每条路线的起点 S 和终点 E，强制覆盖原字符。
     for (std::size_t idx = 0;
-         idx < routes.size() && idx < 3; ++idx) {
+         idx < routes.size() && idx < kMaxRoutes; ++idx) {
         const std::vector<std::string>& nodes = routes[idx];
         if (nodes.empty()) {
             continue;

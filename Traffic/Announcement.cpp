@@ -168,8 +168,3 @@ bool AnnouncementManager::remove(const std::string& id) {
     // 数量比删除前少，说明确实找到了对应公告。
     return announcements_.size() != oldCount;
 }
-
-// 设置公告文件路径，后续 save() 会写到这个路径。
-void AnnouncementManager::setPath(std::string path) {
-    path_ = std::move(path);
-}

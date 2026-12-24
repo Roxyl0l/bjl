@@ -65,6 +65,9 @@ public:
     // 查询某个路口的拥堵等级；快照中没有该路口时按“畅通”处理。
     CongestionLevel levelAt(const TrafficSnapshot& snapshot,
                             const std::string& junctionNode) const;
+    // 查询一条道路的拥堵等级：取两端路口中较高的等级，与道路拥堵图着色一致。
+    CongestionLevel roadLevel(const TrafficSnapshot& snapshot,
+                              const Road& road) const;
     // 把所有路口的拥堵等级转成“路口编号 -> 整数等级”的表，供地图绘制使用。
     std::unordered_map<std::string, int> levelCodes(
         const TrafficSnapshot& snapshot) const;

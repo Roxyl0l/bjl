@@ -16,7 +16,7 @@ public:
     // 供其他模块读取同一份路网和地图。
     const CampusMap& graph() const { return graph_; }
     const MapDisplay& display() const { return display_; }
-    // 显示道路列表，并循环处理用户的增删改操作。
+    // 显示道路地图，并循环处理用户的增删改操作。
     void manageRoads();
 
 private:
@@ -27,4 +27,3 @@ private:
     // 根据用户选择的菜单项（1~4）执行对应的道路操作。
     void changeRoad(const std::string& choice);
 };
-

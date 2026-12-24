@@ -134,11 +134,18 @@ static RouteResult findRouteInternal(
             if (!road || !road->isOpen()) {
                 continue;
             }
-            // 到达邻居节点时，根据该节点所在路口的拥挤等级计算代价。
+            // 路口等级用于计算拥挤避让评分；道路状态用于计算这条路的通行时间。
+            // 道路状态取两端路口中较高的等级，与拥堵地图的颜色规则一致。
             const int penalty = NavigationService::penaltyFor(
                 traffic.levelAt(snapshot, neighbor.nodeId));
+            const CongestionLevel roadLevel =
+                traffic.roadLevel(snapshot, *road);
+            const long long roadTenths =
+                NavigationService::travelTenthsFor(
+                    road->meters(), roadLevel);
             // 不同策略会得到不同的道路代价。
-            const ObjectiveCost edge = strategy.cost(neighbor.meters, penalty);
+            const ObjectiveCost edge = strategy.cost(
+                road->meters(), penalty, roadTenths);
             const ObjectiveCost candidate(
                 state.cost.first + edge.first,
                 state.cost.second + edge.second);
@@ -181,24 +188,23 @@ static RouteResult findRouteInternal(
     result.nodes = pathNodes;
     result.roads = pathRoads;
 
-    // 统计道路总长度。
+    // 统计道路总长度，并按每条道路的实时状态和对应速度累计通行用时。
     for (std::size_t i = 0; i < result.roads.size(); ++i) {
         const Road* road = map.findRoad(result.roads[i]);
         if (road) {
             result.distance += road->meters();
+            result.timeTenths += NavigationService::travelTenthsFor(
+                road->meters(), traffic.roadLevel(snapshot, *road));
         }
     }
     // 统计所有经过路口的拥挤避让代价（起点不计，每到达一个节点计一次）。
+    // 这是“最不拥挤”策略使用的评分，不直接加到按速度算出的通行用时中。
     for (std::size_t i = 1; i < result.nodes.size(); ++i) {
         result.delay += NavigationService::penaltyFor(
             traffic.levelAt(snapshot, result.nodes[i]));
     }
-    // 预计用时 = 道路长度 / 1.25 + 路口拥挤延误。
-    // 这里统一换算成 0.1 秒单位，避免使用小数。
-    const long long tenths =
-        static_cast<long long>(result.distance) * 8 +
-        static_cast<long long>(result.delay) * 10;
-    result.timeSec = static_cast<int>((tenths + 5) / 10);
+    // 精确用时用 0.1 秒整数保存；界面显示时四舍五入到秒。
+    result.timeSec = static_cast<int>((result.timeTenths + 5) / 10);
     return result;
 }
 
@@ -231,7 +237,7 @@ static RouteResult findBestDistinctRoute(
 
     RouteResult best;
     if (selected.size() == 1) {
-        // 第二条路线：分别禁止第一条路线中的每一段道路。
+        // 第二条路线：依次禁止第一条路线中的每一段道路。
         for (std::size_t i = 0; i < selected[0].roads.size(); ++i) {
             BannedRoads banned;
             banned.insert(selected[0].roads[i]);
@@ -248,9 +254,8 @@ static RouteResult findBestDistinctRoute(
                 banned.insert(selected[0].roads[i]);
                 banned.insert(selected[1].roads[j]);
                 considerCandidate(
-                    findRouteInternal(map, traffic, fromPlace,
-                                      toPlace, snapshot, strategy,
-                                      banned),
+                    findRouteInternal(map, traffic, fromPlace, toPlace,
+                                      snapshot, strategy, banned),
                     selected, strategy, best);
             }
         }
@@ -268,25 +273,22 @@ const char* FastestRouteStrategy::name() const {
 }
 
 std::pair<long long, long long> FastestRouteStrategy::cost(
-    int meters, int penalty) const {
-    // 步行速度按 1.25 米/秒估算：1 米 = 0.8 秒 = 8 个 0.1 秒单位。
-    // first 是用时，second 是道路长度（用时相同时优先选更短的）。
-    return std::pair<long long, long long>(
-        static_cast<long long>(meters) * 8 +
-            static_cast<long long>(penalty) * 10,
-        meters);
+    int meters, int penalty, long long roadTenths) const {
+    (void)penalty;
+    // first 是通行用时，second 是道路长度（用时相同时优先选更短的）。
+    return std::pair<long long, long long>(roadTenths, meters);
 }
 
 bool FastestRouteStrategy::better(const RouteResult& candidate,
                                   const RouteResult& current) const {
-    // 先比较预计用时，再比较拥挤代价，最后比较总长度。
-    if (candidate.timeSec != current.timeSec) {
-        return candidate.timeSec < current.timeSec;
+    // 先比较精确用时，再比较总长度，最后比较拥挤避让评分。
+    if (candidate.timeTenths != current.timeTenths) {
+        return candidate.timeTenths < current.timeTenths;
     }
-    if (candidate.delay != current.delay) {
-        return candidate.delay < current.delay;
+    if (candidate.distance != current.distance) {
+        return candidate.distance < current.distance;
     }
-    return candidate.distance < current.distance;
+    return candidate.delay < current.delay;
 }
 
 const char* ShortestRouteStrategy::name() const {
@@ -294,7 +296,8 @@ const char* ShortestRouteStrategy::name() const {
 }
 
 std::pair<long long, long long> ShortestRouteStrategy::cost(
-    int meters, int penalty) const {
+    int meters, int penalty, long long roadTenths) const {
+    (void)roadTenths;
     // first 是道路长度，second 是拥挤代价（长度相同时优先选不拥挤的）。
     return std::pair<long long, long long>(meters, penalty);
 }
@@ -308,7 +311,7 @@ bool ShortestRouteStrategy::better(const RouteResult& candidate,
     if (candidate.delay != current.delay) {
         return candidate.delay < current.delay;
     }
-    return candidate.timeSec < current.timeSec;
+    return candidate.timeTenths < current.timeTenths;
 }
 
 const char* LeastCrowdedRouteStrategy::name() const {
@@ -316,7 +319,8 @@ const char* LeastCrowdedRouteStrategy::name() const {
 }
 
 std::pair<long long, long long> LeastCrowdedRouteStrategy::cost(
-    int meters, int penalty) const {
+    int meters, int penalty, long long roadTenths) const {
+    (void)roadTenths;
     // first 是拥挤代价，second 是道路长度（拥挤程度相同时优先选更短的）。
     return std::pair<long long, long long>(penalty, meters);
 }
@@ -330,14 +334,28 @@ bool LeastCrowdedRouteStrategy::better(const RouteResult& candidate,
     if (candidate.distance != current.distance) {
         return candidate.distance < current.distance;
     }
-    return candidate.timeSec < current.timeSec;
+    return candidate.timeTenths < current.timeTenths;
 }
 
 NavigationService::NavigationService(const CampusMap& map,
                                      const TrafficService& traffic)
     : map_(map), traffic_(traffic) {}
 
-// 畅通、一般、拥挤对应的拥挤避让代价。
+// 按道路状态计算通行用时：每米分别需要 0.8、1.0、2.0 秒。
+long long NavigationService::travelTenthsFor(
+    int meters, CongestionLevel level) {
+    switch (level) {
+    case CongestionLevel::Clear:
+        return static_cast<long long>(meters) * 8;
+    case CongestionLevel::Normal:
+        return static_cast<long long>(meters) * 10;
+    case CongestionLevel::Crowded:
+        return static_cast<long long>(meters) * 20;
+    }
+    return static_cast<long long>(meters) * 8;
+}
+
+// 畅通、一般、拥挤对应的拥挤避让代价（评分，不是秒数）。
 int NavigationService::penaltyFor(CongestionLevel level) {
     switch (level) {
     case CongestionLevel::Clear:
@@ -355,20 +373,12 @@ const char* NavigationService::preferenceName(RoutePreference pref) {
     return strategyFor(pref).name();
 }
 
-// 查询一条指定目标的路线；对外接口，内部调用 Dijkstra。
-RouteResult NavigationService::findRoute(
-    const std::string& fromPlace, const std::string& toPlace,
-    const TrafficSnapshot& snapshot, RoutePreference pref) const {
-    return findRouteInternal(map_, traffic_, fromPlace, toPlace,
-                             snapshot, strategyFor(pref), BannedRoads());
-}
-
 // 计算三条不同路线。
 RouteAdvice NavigationService::recommendRoutes(
     const std::string& fromPlace, const std::string& toPlace,
     const TrafficSnapshot& snapshot) const {
     RouteAdvice advice;
-    // 第一条：时间最短路线。
+    // 第一条：按道路实时状态速度计算的时间最短路线。
     advice.routes[0] = findRouteInternal(
         map_, traffic_, fromPlace, toPlace, snapshot,
         strategyFor(advice.goals[0]), BannedRoads());
@@ -376,7 +386,7 @@ RouteAdvice NavigationService::recommendRoutes(
         return advice;
     }
 
-    // 后面两条路线要求与已有路线不同。
+    // 后面的路线要求与已有路线不同。
     std::vector<RouteResult> selected;
     selected.push_back(advice.routes[0]);
     for (std::size_t i = 1; i < advice.routes.size(); ++i) {
