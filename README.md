@@ -127,7 +127,7 @@
 │   ├── Student.h/.cpp      学生课表数据
 │   ├── Traffic.h/.cpp      时段、人数与拥挤等级
 │   ├── Announcement.h/.cpp 公告管理
-│   ├── CsvFile.h/.cpp      CSV 安全保存
+│   ├── CsvFile.h/.cpp      TXT 安全保存
 │   └── TrafficModule.h/.cpp 人流模块接口与公告管理菜单
 ├── Navigation/             账号、导航与界面模块
 │   ├── Auth.h/.cpp         登录与注册

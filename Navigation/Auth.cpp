@@ -90,7 +90,7 @@ bool AuthManager::registerStudent(const std::string& username,
         error = "用户名和密码不能为空";
         return false;
     }
-    // 项目用逗号分隔 CSV，所以账号信息里不能出现英文逗号。
+    // 项目用逗号分隔 TXT 文本，所以账号信息里不能出现英文逗号。
     if (username.find(',') != std::string::npos ||
         password.find(',') != std::string::npos) {
         error = "用户名和密码不能包含英文逗号";

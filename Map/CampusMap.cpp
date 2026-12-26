@@ -401,7 +401,7 @@ bool CampusMap::setRoadOpen(const std::string& roadId, bool open) {
     return true;
 }
 
-// 把所有道路保存为 CSV，第一行是表头，顺序与 roadOrder_ 一致。
+// 把所有道路保存为 TXT 文本，第一行是表头，顺序与 roadOrder_ 一致。
 bool CampusMap::saveRoads(const std::string& path, std::string& error) const {
     std::ofstream output(path);
     if (!output) {

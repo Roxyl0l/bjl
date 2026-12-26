@@ -9,7 +9,7 @@
 
 // 评论管理模块的实现。
 
-// 把一行 CSV 文本按逗号拆成多个字段。
+// 把一行 TXT 文本按逗号拆成多个字段。
 static std::vector<std::string> split(const std::string& line, char delimiter) {
     std::vector<std::string> fields;
     std::stringstream stream(line);

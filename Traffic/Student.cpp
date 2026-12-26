@@ -1,5 +1,5 @@
 // 学生与课表模块的实现：
-// Student 负责保存单个学生信息，StudentSchedule 负责解析课表 CSV 文件。
+// Student 负责保存单个学生信息，StudentSchedule 负责解析课表 TXT 文件。
 // 课表解析的主要流程：打开文件 -> 校验表头 -> 逐行拆分字段 -> 校验每行 -> 存入学生列表。
 
 #include "Student.h"
@@ -28,8 +28,8 @@ static std::string trim(std::string value) {
     return value.substr(start);
 }
 
-// 按分隔符把一行 CSV 拆成多个字段，并对每个字段去掉首尾空白。
-// 参数 line：CSV 的一行内容；delimiter：分隔符，本项目使用英文逗号 ','。
+// 按分隔符把一行 TXT 文本拆成多个字段，并对每个字段去掉首尾空白。
+// 参数 line：TXT 的一行内容；delimiter：分隔符，本项目使用英文逗号 ','。
 // 返回：拆分后的字段列表。
 static std::vector<std::string> split(const std::string& line, char delimiter) {
     std::vector<std::string> fields;
@@ -66,7 +66,7 @@ const std::string& Student::locationAt(int slot) const {
     return locations_[static_cast<std::size_t>(slot)];
 }
 
-// 从课表 CSV 文件加载全部学生。
+// 从课表 TXT 文件加载全部学生。
 // 参数 path：课表文件路径；error：失败时写入错误原因。
 // 返回：true 表示加载成功；false 表示打开失败、表头错误、某行格式错误或没有学生数据。
 // 主要步骤：

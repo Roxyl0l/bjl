@@ -42,7 +42,7 @@ struct TrafficSnapshot {
 class TrafficService {
 public:
     // 加载课表文件。
-    // 参数 path：课表 CSV 路径；error：失败时写入错误原因；返回：true 表示加载成功。
+    // 参数 path：课表 TXT 路径；error：失败时写入错误原因；返回：true 表示加载成功。
     bool loadSchedule(const std::string& path, std::string& error);
 
     // 把 "HH:MM" 格式的时间文本解析成从 0 点开始的分钟数；冒号可用英文 : 或中文 ：，格式不合法时返回 -1。

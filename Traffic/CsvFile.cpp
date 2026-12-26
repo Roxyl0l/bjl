@@ -1,5 +1,5 @@
 // 数据文件写入工具的实现：
-// saveCsv() 先打开文件，再一次性写入完整文本，最后检查写入是否成功。
+// 保存函数先打开文件，再一次性写入完整文本，最后检查写入是否成功。
 
 #include "CsvFile.h"
 
@@ -34,4 +34,3 @@ bool saveCsv(const std::string& path, const std::string& contents,
     }
     return true;
 }
-

@@ -6,7 +6,7 @@
 
 // 学生与课表模块：
 // Student 表示一名学生（学号、姓名和 T1~T5 五个时段的地点编号）；
-// StudentSchedule 负责从课表 CSV 文件读取全部学生数据。
+// StudentSchedule 负责从课表 TXT 文件读取全部学生数据。
 
 
 // 表示一名学生：保存学号、姓名，以及 5 个时段所在的地点编号。
@@ -30,7 +30,7 @@ private:
     std::array<std::string, 5> locations_{};
 };
 
-// 课表加载器：从课表 CSV 文件读取全部学生及其五个时段的地点。
+// 课表加载器：从课表 TXT 文件读取全部学生及其五个时段的地点。
 // 文件第一行为表头 student_id,name,T1,T2,T3,T4,T5，之后每行是一名学生。
 class StudentSchedule {
 public:

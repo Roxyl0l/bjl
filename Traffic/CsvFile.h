@@ -1,5 +1,5 @@
 // 数据文件写入工具：
-// 提供 saveCsv()，把一段完整文本写入指定文件，供公告等数据保存时复用。
+// 提供文本保存函数，把一段完整文本写入指定文件，供公告等数据保存时复用。
 
 #pragma once
 
@@ -11,4 +11,3 @@
 // 返回：true 表示写入成功；false 表示打开文件失败或写入失败。
 bool saveCsv(const std::string& path, const std::string& contents,
              std::string& error);
-

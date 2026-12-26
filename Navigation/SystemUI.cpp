@@ -449,7 +449,7 @@ void SystemUI::navigate() {
 // 发表评论：先修改临时副本，保存成功后才替换内存中的数据。
 void SystemUI::addComment() {
     const std::string text = Console::readLine("请输入评论内容：");
-    // 评论内容不能为空，也不能包含 CSV 分隔符。
+    // 评论内容不能为空，也不能包含 TXT 字段分隔符（英文逗号）。
     if (text.empty() || text.find(',') != std::string::npos) {
         std::cout << "评论不能为空，也不能包含英文逗号。\n";
         return;

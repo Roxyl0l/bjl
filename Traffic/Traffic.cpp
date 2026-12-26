@@ -25,7 +25,7 @@ static std::string trim(std::string value) {
 
 
 // 加载课表文件。
-// 参数 path：课表 CSV 路径；error：失败时写入错误原因；返回：true 表示加载成功。
+// 参数 path：课表 TXT 路径；error：失败时写入错误原因；返回：true 表示加载成功。
 // 实际的读取和校验由 StudentSchedule::load 完成。
 bool TrafficService::loadSchedule(const std::string& path, std::string& error) {
     return schedule_.load(path, error);

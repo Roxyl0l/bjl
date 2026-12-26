@@ -85,7 +85,7 @@ void TrafficModule::changeAnnouncement(const std::string& choice) {
         // 读取标题和正文。
         const auto title = Console::readLine(edit ? "新的公告标题：" : "公告标题：");
         const auto text = Console::readLine(edit ? "新的公告内容：" : "公告内容：");
-        // 标题和正文不能为空，也不能包含英文逗号（CSV 用逗号分隔字段）。
+        // 标题和正文不能为空，也不能包含英文逗号（TXT 文件用逗号分隔字段）。
         if (title.empty() || text.empty() || title.find(',') != std::string::npos ||
             text.find(',') != std::string::npos) {
             std::cout << "标题和内容不能为空，也不能包含英文逗号。\n";

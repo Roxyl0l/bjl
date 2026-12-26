@@ -1,5 +1,5 @@
 // 公告模块的实现：
-// 公告以 CSV 文本保存，每行格式为 id,title,text；
+// 公告以逗号分隔的 TXT 文本保存，每行格式为 id,title,text；
 // 本文件实现公告的读取、保存、显示，以及发布、修改、删除。
 
 #include "Announcement.h"
@@ -28,7 +28,7 @@ static std::vector<std::string> split(const std::string& line, char delimiter) {
 }
 
 
-// 从公告 CSV 文件加载全部公告。
+// 从公告 TXT 文件加载全部公告。
 // 参数 path：公告文件路径；error：失败时写入错误原因。
 // 返回：true 表示读取成功；false 表示文件打不开。
 // 主要步骤：
@@ -68,19 +68,19 @@ bool AnnouncementManager::load(const std::string& path, std::string& error) {
 
 // 把全部公告保存到公告文件。
 // 参数 error：失败时写入错误原因；返回：true 表示保存成功。
-// 主要步骤：先在内存中拼出“表头 + 每条公告一行”的文本，再交给 saveCsv() 写文件。
+// 主要步骤：先在内存中拼出“表头 + 每条公告一行”的文本，再交给保存函数写文件。
 // 注意：标题和正文中不能包含英文逗号和换行，否则文件格式会被打乱。
 bool AnnouncementManager::save(std::string& error) const {
     // 用字符串流先拼出完整的文件内容。
     std::ostringstream output;
-    // 第一行是 CSV 表头。
+    // 第一行是 TXT 表头。
     output << "id,title,text\n";
     // 每条公告占一行，字段之间用英文逗号分隔。
     for (const auto& item : announcements_) {
         output << item.id << ',' << item.title << ','
                << item.text << '\n';
     }
-    // 统一交给 saveCsv() 写入文件。
+    // 统一交给保存函数写入文件。
     return saveCsv(path_, output.str(), error);
 }
 
