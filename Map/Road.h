@@ -24,10 +24,8 @@ public:
     int meters() const;
     bool isOpen() const;
 
-    // 下面是一组简单的修改接口，直接修改对应字段。
+    // 设置道路的开放或关闭状态。
     void setOpen(bool open);
-    void setMeters(int meters);
-    void setName(std::string name);
 
 private:
     std::string id_;
@@ -37,4 +35,3 @@ private:
     bool open_ = true;
     std::string name_;
 };
-

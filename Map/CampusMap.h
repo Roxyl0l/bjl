@@ -1,6 +1,6 @@
 // CampusMap.h
 // 校园地图的路网数据：节点、地点、道路，以及它们之间的连接关系。
-// CampusMap 负责从 CSV 加载路网、查询、增删改道路和保存道路数据。
+// CampusMap 负责从 txt 加载路网、查询道路、切换开放状态和保存道路数据。
 
 #pragma once
 
@@ -53,11 +53,6 @@ public:
     const Road* findRoad(const std::string& id) const;
     // 把道路主编号或对端编号转换成 roads.txt 中保存的主编号。
     std::string resolveRoadId(const std::string& typed) const;
-    // 根据两端节点生成主编号；两端至少一端必须是带 number 的路口。
-    std::string generateRoadId(const std::string& from,
-                               const std::string& to,
-                               std::string& error) const;
-
     // 返回 nodeId 的所有相邻节点及其道路；节点不存在时返回空列表。
     std::vector<Neighbor> neighbors(const std::string& nodeId) const;
     // 按加载顺序返回所有道路、地点、节点（元素为指向内部数据的只读指针）。
@@ -67,19 +62,18 @@ public:
 
     // 把指定道路设为开放或关闭，道路不存在时返回 false。
     bool setRoadOpen(const std::string& roadId, bool open);
-    // 新增、修改、删除道路，并同步维护邻接表；失败信息写入 error。
-    // 道路相关操作的 roadId 可以是主编号，也可以是对端编号。
-    bool addRoad(const Road& road, std::string& error);
-    bool modifyRoad(const std::string& roadId, int meters,
-                    const std::string& name, std::string& error);
-    bool removeRoad(const std::string& roadId, std::string& error);
-    // 把所有道路按 CSV 格式写入 path 文件。
+    // 把所有道路按 txt 格式写入 path 文件。
     bool saveRoads(const std::string& path, std::string& error) const;
 
     // 把用户输入的地点编号或名称解析成标准的地点编号。
     std::string resolvePlaceId(const std::string& typed) const;
 
 private:
+    // 根据两端节点计算道路的规定主编号，供加载时校验道路数据。
+    std::string generateRoadId(const std::string& from,
+                               const std::string& to,
+                               std::string& error) const;
+
     // 根据节点编号和道路两端生成别名索引，并校验主编号是否符合规则。
     bool rebuildRoadAliases(std::string& error);
 

@@ -2,11 +2,10 @@
 // CampusMap 类的实现：
 // 1. 读取并校验 nodes.txt、places.txt、roads.txt；
 // 2. 建立邻接表，支持查询和画图；
-// 3. 提供道路的增删改查及保存功能。
+// 3. 提供道路查询、开放状态切换及保存功能。
 
 #include "CampusMap.h"
 
-#include <algorithm>
 #include <cctype>
 #include <fstream>
 #include <sstream>
@@ -399,114 +398,6 @@ bool CampusMap::setRoadOpen(const std::string& roadId, bool open) {
         return false;
     }
     it->second.setOpen(open);
-    return true;
-}
-
-// 新增道路：编号必须是根据两端节点生成的规范主编号，不能与已有主编号或别名重复。
-// 成功后同时把这条道路加入两个方向的邻接表，并登记它的对端编号。
-bool CampusMap::addRoad(const Road& road, std::string& error) {
-    const std::string expected =
-        generateRoadId(road.from(), road.to(), error);
-    if (expected.empty()) {
-        return false;
-    }
-    if (road.id() != expected) {
-        error = "道路编号必须由两端节点自动生成，应为 " + expected;
-        return false;
-    }
-    if (road.meters() <= 0) {
-        error = "道路长度必须是正整数";
-        return false;
-    }
-    const Node* fromNode = findNode(road.from());
-    const Node* toNode = findNode(road.to());
-    std::vector<std::string> labels;
-    labels.push_back(expected);
-    if (fromNode->number > 0 && toNode->number > 0) {
-        const Node* other = fromNode->number > toNode->number ? fromNode : toNode;
-        const Node* origin = other == fromNode ? toNode : fromNode;
-        const std::string alias = directionalRoadId(*other, *origin, error);
-        if (alias.empty()) {
-            return false;
-        }
-        labels.push_back(alias);
-    }
-    for (const std::string& label : labels) {
-        if (roadIdLookup_.find(label) != roadIdLookup_.end()) {
-            error = "道路编号 " + label + " 已被现有道路使用";
-            return false;
-        }
-    }
-    roads_.emplace(road.id(), road);
-    roadOrder_.push_back(road.id());
-    adjacency_[road.from()].push_back({road.to(), road.id(), road.meters()});
-    adjacency_[road.to()].push_back({road.from(), road.id(), road.meters()});
-    for (const std::string& label : labels) {
-        roadIdLookup_[label] = road.id();
-    }
-    roadLabels_[road.id()] = labels;
-    return true;
-}
-
-// 修改道路的长度和名称。
-// 长度变化后，要把邻接表中所有引用这条道路的记录一并更新。
-bool CampusMap::modifyRoad(const std::string& roadId, int meters,
-                           const std::string& name, std::string& error) {
-    const std::string canonical = resolveRoadId(roadId);
-    Road* road = nullptr;
-    auto it = roads_.find(canonical);
-    if (it != roads_.end()) {
-        road = &it->second;
-    }
-    if (!road) {
-        error = "道路不存在";
-        return false;
-    }
-    if (meters <= 0 || name.empty()) {
-        error = "道路长度必须为正整数，名称不能为空";
-        return false;
-    }
-    road->setMeters(meters);
-    road->setName(name);
-    // 遍历每个节点的邻接表，更新道路长度。
-    for (auto& pair : adjacency_) {
-        for (Neighbor& neighbor : pair.second) {
-            if (neighbor.roadId == canonical) {
-                neighbor.meters = meters;
-            }
-        }
-    }
-    return true;
-}
-
-// 删除道路：从 roads_ 和 roadOrder_ 中移除，并清理邻接表中的相关记录。
-bool CampusMap::removeRoad(const std::string& roadId, std::string& error) {
-    const std::string canonical = resolveRoadId(roadId);
-    if (roads_.find(canonical) == roads_.end()) {
-        error = "道路不存在";
-        return false;
-    }
-    const auto labelIt = roadLabels_.find(canonical);
-    if (labelIt != roadLabels_.end()) {
-        for (const std::string& label : labelIt->second) {
-            roadIdLookup_.erase(label);
-        }
-        roadLabels_.erase(labelIt);
-    }
-    roads_.erase(canonical);
-    roadOrder_.erase(
-        std::remove(roadOrder_.begin(), roadOrder_.end(), canonical),
-        roadOrder_.end());
-    // 用 remove_if 把指向这条道路的邻接项移到末尾，再统一删除。
-    for (auto& pair : adjacency_) {
-        auto& neighbors = pair.second;
-        neighbors.erase(
-            std::remove_if(neighbors.begin(), neighbors.end(),
-                           [&canonical](const Neighbor& neighbor) {
-                               return neighbor.roadId == canonical;
-                           }),
-            neighbors.end());
-    }
     return true;
 }
 

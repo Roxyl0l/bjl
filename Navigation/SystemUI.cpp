@@ -475,7 +475,7 @@ void SystemUI::adminMenu(const UserAccount& account) {
         printPanelLine("当前账号：" + account.username, Console::Gray, true);
         printPanelDivider();
         printPanelLine("  [1]  查看指定时间的道路拥挤地图", Console::Green);
-        printPanelLine("  [2]  查看和修改道路开放状态", Console::Green);
+        printPanelLine("  [2]  修改道路开放状态", Console::Green);
         printPanelLine("  [3]  公告管理（发布、修改、删除）", Console::Green);
         printPanelLine("  [4]  查看或删除评论", Console::Green);
         printPanelLine("  [0]  退出当前账号", Console::Gray);
